@@ -59,6 +59,7 @@ namespace ToyBox {
         public static string collationSearchText = "";
         public static string parameter = "";
         public static bool needsRedoKeys = true;
+        private static string categoryLocale;
         public static int bpCount = 0;
         public static List<string> collationKeys;
         public static UnitReference selectedUnit;
@@ -98,8 +99,8 @@ namespace ToyBox {
             new NamedTypeFilter<BlueprintBuff>("Buffs", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintKingdomBuff>("Kingdom Buffs", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintItem>("Item", null,  (bp) => {
-                if (bp.m_NonIdentifiedNameText?.ToString().Length > 0) return bp.CollationNames(bp.m_NonIdentifiedNameText);
-                return bp.CollationNames(bp.ItemType.ToString());
+                var name = bp.m_NonIdentifiedNameText?.ToString();
+                return bp.CollationNames(HasUsableGameText(name) ? name : bp.ItemType.ToString());
             }),
             new NamedTypeFilter<BlueprintItemEquipment>("Equipment", null, (bp) =>  bp.CollationNames(bp.ItemType.ToString(), $"{bp.GetCost().ToBinString(RichText.Yellow("⊙"))}")),
             new NamedTypeFilter<BlueprintItemEquipment>("Equip (rarity)", null, (bp) => new List<string?> {bp.Rarity().GetString() }),
@@ -164,6 +165,25 @@ namespace ToyBox {
 
         public static NamedTypeFilter selectedTypeFilter = null;
 
+        internal static string GetCategoryCaption(string scope, string key) {
+            var caption = $"ToyBox.Search.Category.{scope}.{key}".localize(key);
+            if (caption != key) return caption;
+            if (scope == "Units CR" && key.StartsWith("CR ", StringComparison.Ordinal) &&
+                int.TryParse(key.Substring(3), out var rating)) return "CR {0}".FormatLocalized(rating);
+            if (!key.StartsWith("<color=orange>", StringComparison.Ordinal)) return key;
+            var attribute = VisibleGameText(key);
+            if (key != attribute.Orange()) return key;
+            return $"ToyBox.Search.Attribute.{attribute}".localize(attribute).Orange();
+        }
+
+        private static string BrowserSearchKey(SimpleBlueprint bp) {
+            var key = GetSearchKey(bp, true);
+            if (!Settings.searchDescriptions) return key;
+            var description = bp.GetDescription();
+            var flavor = (bp as BlueprintItem)?.GetItemFlavorText();
+            return HasUsableGameText(flavor) ? $"{key} {description} {flavor.StripHTML()}" : $"{key} {description}";
+        }
+
         public static IEnumerable<SimpleBlueprint> blueprints = null;
 
         public static void RedoLayout() {
@@ -176,6 +196,8 @@ namespace ToyBox {
             }
         }
 
+        private static Dictionary<string, List<SimpleBlueprint>> displayedGroups;
+
         public static void OnGUI() {
             if (blueprints == null) {
                 SearchAndPickBrowser.DisplayShowAllGUI = false;
@@ -187,12 +209,13 @@ namespace ToyBox {
                     }
                 }
             }
-            if (Event.current.type == EventType.Layout && needsRedoKeys) {
-                needsRedoKeys = SearchAndPickBrowser.isCollating || SearchAndPickBrowser._needsRedoCollation;
-                var count = SearchAndPickBrowser.collatedDefinitions.Keys.Count;
-                var tmp = new string[(int)(1.1 * count) + 10];
-                SearchAndPickBrowser.collatedDefinitions.Keys.CopyTo(tmp, 0);
-                collationKeys = tmp.Where(s => !string.IsNullOrEmpty(s) && SearchAndPickBrowser.collatedDefinitions[s].Count > 0).ToList();
+            var locale = Mod.ModKitSettings.uiCultureCode;
+            var groups = SearchAndPickBrowser.collatedDefinitions;
+            if (Event.current.type == EventType.Layout && (needsRedoKeys || categoryLocale != locale || displayedGroups != groups)) {
+                categoryLocale = locale;
+                displayedGroups = groups;
+                needsRedoKeys = false;
+                collationKeys = groups.Where(pair => !string.IsNullOrEmpty(pair.Key) && pair.Value.Count > 0).Select(pair => pair.Key).ToList();
                 if (Settings.sortCollationByEntries) {
                     collationKeys.Sort(Comparer<string>.Create((x, y) => {
                         return SearchAndPickBrowser.collatedDefinitions[y].Count.CompareTo(SearchAndPickBrowser.collatedDefinitions[x].Count);
@@ -227,9 +250,12 @@ namespace ToyBox {
                     }));
                 }
                 keyToDisplayName.Clear();
-                collationKeys.ForEach(s => keyToDisplayName[s] = $"{s} ({SearchAndPickBrowser.collatedDefinitions[s]?.Count})");
+                foreach (var key in collationKeys) {
+                    var caption = GetCategoryCaption(selectedTypeFilter?.name, key);
+                    keyToDisplayName[key] = $"{caption} ({SearchAndPickBrowser.collatedDefinitions[key]?.Count})";
+                }
                 collationKeys.Insert(0, "All");
-                keyToDisplayName["All"] = $"All ({bpCount})";
+                keyToDisplayName["All"] = $"{"All".localize()} ({bpCount})";
             }
             using (HorizontalScope(Width(350))) {
                 var remainingWidth = ummWidth;
@@ -249,7 +275,9 @@ namespace ToyBox {
                         needsRedoKeys = true;
                     }
                     if (collationKeys?.Count > 0) {
-                        if (PagedVPicker("Categories".localize(), ref SearchAndPickBrowser.collationKey, collationKeys.ToList(), null, s => keyToDisplayName[s], ref collationSearchText, ref collationPickerPageSize, ref collationPickerCurrentPage, Width(300))) {
+                        if (PagedVPicker("Categories".localize(), ref SearchAndPickBrowser.collationKey,
+                            collationKeys.ToList(), null, s => keyToDisplayName[s], ref collationSearchText,
+                            ref collationPickerPageSize, ref collationPickerCurrentPage, true, Width(300))) {
                             Mod.Debug($"collationKey: {SearchAndPickBrowser.collationKey}");
                         }
                         remainingWidth -= 450;
@@ -272,7 +300,7 @@ namespace ToyBox {
                             }
                         }
                     }
-                    SearchAndPickBrowser.OnGUI(bps, () => bps, bp => bp, bp => GetSearchKey(bp) + (Settings.searchDescriptions ? bp.GetDescription() : ""), bp => new[] { GetSortKey(bp) },
+                    SearchAndPickBrowser.OnGUI(bps, () => bps, bp => bp, BrowserSearchKey, bp => new[] { GetSortKey(bp) },
                         () => {
                             using (VerticalScope()) {
                                 using (HorizontalScope()) {
@@ -304,12 +332,13 @@ namespace ToyBox {
                             }
                         },
                         (bp, maybeBP) => {
-                            GetTitle(bp);
-                            Func<string, string> titleFormatter = (t) => RichText.Bold(RichText.Orange(t));
                             if (remainingWidth == 0) remainingWidth = ummWidth;
                             var description = bp.GetDescription().MarkedSubstring(Settings.searchText);
-                            if (bp is BlueprintItem itemBlueprint && itemBlueprint.FlavorText?.Length > 0)
-                                description = $"{itemBlueprint.FlavorText.StripHTML().Color(RGBA.notable).MarkedSubstring(Settings.searchText)}\n{description}";
+                            if (bp is BlueprintItem itemBlueprint) {
+                                var flavorText = itemBlueprint.GetItemFlavorText();
+                                if (HasUsableGameText(flavorText))
+                                    description = $"{flavorText.StripHTML().Color(RGBA.notable).MarkedSubstring(Settings.searchText)}\n{description}";
+                            }
                             float titleWidth = 0;
                             var remWidth = remainingWidth;
                             using (HorizontalScope()) {
@@ -448,7 +477,8 @@ namespace ToyBox {
                                             try {
                                                 caption = e.GetCaption();
                                             } catch { }
-                                            return $"{e.GetType().Name.Cyan()} {caption}";
+                                            var type = e is Condition condition ? condition.ConditionTypeCaption() : e.GetType().Name;
+                                            return $"{type.Cyan()} {caption}";
                                         })));
                                         if (description.Length == 0) description = elementsStr;
                                         else description = description + "\n" + elementsStr;
