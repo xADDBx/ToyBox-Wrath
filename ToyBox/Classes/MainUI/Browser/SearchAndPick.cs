@@ -344,7 +344,7 @@ namespace ToyBox {
                             using (HorizontalScope()) {
                                 var actions = bp.GetActions()
                                     .Where(action => action.canPerform(bp, selectedUnit));
-                                var titles = actions.Select(a => a.name);
+                                var actionKeys = actions.Select(a => a.Key);
                                 string title = null;
 
                                 // FIXME - perf bottleneck 
@@ -354,17 +354,17 @@ namespace ToyBox {
                                 int removeIndex = -1;
                                 int lockIndex = -1;
                                 int actionIndex = 0;
-                                foreach (var action in titles) {
-                                    if (action == "Remove".localize()) {
+                                foreach (var key in actionKeys) {
+                                    if (key == "Remove") {
                                         removeIndex = actionIndex;
                                     }
-                                    if (action == "Lock".localize()) {
+                                    if (key == "Lock") {
                                         lockIndex = actionIndex;
                                     }
                                     actionIndex++;
                                 }
-                                // var removeIndex = titles.IndexOf("Remove".localize());
-                                // var lockIndex = titles.IndexOf("Lock".localize());
+                                // var removeIndex = actionKeys.IndexOf("Remove");
+                                // var lockIndex = actionKeys.IndexOf("Lock");
                                 if (removeIndex > -1 || lockIndex > -1) {
                                     title = GetTitle(bp, name => RichText.Bold(RichText.Cyan(name)));
                                 } else {
@@ -398,7 +398,7 @@ namespace ToyBox {
 #endif
                                     } else {
                                         // FIXME - perf bottleneck 
-                                        var unlockIndex = titles.IndexOf("Unlock".localize());
+                                        var unlockIndex = actionKeys.IndexOf("Unlock");
                                         if (unlockIndex >= 0) {
                                             var unlockAction = actions.ElementAt(unlockIndex);
                                             Space(240);
@@ -412,7 +412,7 @@ namespace ToyBox {
                                         if (ii < actionCount) {
                                             var action = actions.ElementAt(ii);
                                             // TODO -don't show increase or decrease actions until we redo actions into a proper value editor that gives us Add/Remove and numeric item with the ability to show values.  For now users can edit ranks in the Facts Editor
-                                            if (action.name == "<" || action.name == ">") {
+                                            if (action.Key == "<" || action.Key == ">") {
                                                 Space(174); continue;
                                             }
                                             var actionName = action.name;

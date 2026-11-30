@@ -80,13 +80,13 @@ namespace ToyBox {
                     Space(indent);
                     var actions = blueprint.GetActions()
                         .Where(action => action.canPerform(blueprint, unit));
-                    var titles = actions.Select(a => a.name);
+                    var actionKeys = actions.Select(a => a.Key);
                     var name = GetTitle(blueprint);
                     var displayName = blueprint.GetDisplayName();
                     string? title;
                     if (Settings.showDisplayAndInternalNames && displayName.Length > 0 && displayName != name) {
                         // FIXME - horrible perf bottleneck 
-                        if (titles.Contains("Remove".localize()) || titles.Contains("Lock".localize())) {
+                        if (actionKeys.Contains("Remove") || actionKeys.Contains("Lock")) {
                             title = RichText.Bold(RichText.Cyan(displayName));
                         } else {
                             title = titleFormatter(displayName);
@@ -94,7 +94,7 @@ namespace ToyBox {
                         title = $"{title} : {name.Color(RGBA.darkgrey)}";
                     } else {
                         // FIXME - horrible perf bottleneck 
-                        if (titles.Contains("Remove".localize()) || titles.Contains("Lock".localize())) {
+                        if (actionKeys.Contains("Remove") || actionKeys.Contains("Lock")) {
                             title = RichText.Bold(RichText.Cyan(name));
                         } else {
                             title = titleFormatter(name);
@@ -108,7 +108,7 @@ namespace ToyBox {
                     var actionCount = actions != null ? actions.Count() : 0;
 
                     // FIXME - perf bottleneck 
-                    var lockIndex = titles.IndexOf("Lock");
+                    var lockIndex = actionKeys.IndexOf("Lock");
                     if (blueprint is BlueprintUnlockableFlag flagBP) {
                         // special case this for now
                         if (lockIndex >= 0) {
@@ -126,7 +126,7 @@ namespace ToyBox {
 #endif
                         } else {
                             // FIXME - perf bottleneck 
-                            var unlockIndex = titles.IndexOf("Unlock");
+                            var unlockIndex = actionKeys.IndexOf("Unlock");
                             if (unlockIndex >= 0) {
                                 var unlockAction = actions.ElementAt(unlockIndex);
                                 Space(240);
@@ -140,7 +140,7 @@ namespace ToyBox {
                             if (ii < actionCount) {
                                 var action = actions.ElementAt(ii);
                                 // TODO -don't show increase or decrease actions until we redo actions into a proper value editor that gives us Add/Remove and numeric item with the ability to show values.  For now users can edit ranks in the Facts Editor
-                                if (action.name == "<" || action.name == ">") {
+                                if (action.Key == "<" || action.Key == ">") {
                                     Space(174); continue;
                                 }
                                 var actionName = action.name;

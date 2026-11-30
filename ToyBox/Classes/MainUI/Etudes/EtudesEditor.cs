@@ -221,8 +221,8 @@ namespace ToyBox {
                         using (HorizontalScope(Width(310))) {
                             var actions = etude.Blueprint.GetActions().Where(action => action.canPerform(etude.Blueprint, null));
                             foreach (var action in actions) {
-                                actionLookup[action.name] = action;
-                                ActionButton(action.name, () => toValues[action.name] = etude.Blueprint, Width(150));
+                                actionLookup[action.Key] = action;
+                                ActionButton(action.name, () => toValues[action.Key] = etude.Blueprint, Width(150));
                             }
                         }
                         Indent(indent);
