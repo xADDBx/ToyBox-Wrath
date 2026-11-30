@@ -1,10 +1,8 @@
 ﻿using ModKit.Utility;
 using System;
-using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using ToyBox;
 using UnityEngine;
@@ -51,20 +49,27 @@ namespace ModKit {
             // You an also provide UI that renders children below the row
             public ModKitSettings Settings => Mod.ModKitSettings;
             private IEnumerable<Definition> _pagedResults = new List<Definition>();
-            private Queue<Definition> cachedSearchResults;
+            // Each worker writes only to its own request. Layout is the only publisher of pages and groups.
+            private sealed class Request<T> {
+                internal volatile bool Cancelled;
+                internal Task<T> Work;
+            }
+            private Request<List<Definition>> _search;
+            private Request<Dictionary<string, List<Definition>>> _collation;
+            private ConcurrentQueue<(Definition item, IComparable[] keys)> _pending;
+            private List<(Definition item, IComparable[] keys)> _preview;
+            private Func<Definition, IComparable[]> _sortKeys;
+            private int _localeVersion = -1;
             public IEnumerable<Definition> filteredDefinitions = new List<Definition>();
             public IEnumerable<Definition> tempFilteredDefinitions;
             public Dictionary<string, List<Definition>> collatedDefinitions = new();
             private Dictionary<Definition, Item> _currentDict;
             public string prevCollationKey;
             public string collationKey;
-            private CancellationTokenSource _searchCancellationTokenSource;
-            private CancellationTokenSource _collationCancellationTokenSource;
             private string _searchText = "";
             public string SearchText => _searchText;
             public sortDirection SortDirection = sortDirection.Ascending;
             public bool doCollation = false;
-            private bool _collationKeyIsNullOrAllOrDoesNotExist => collationKey == null || collationKey?.ToLower() == "all" || (!collatedDefinitions?.ContainsKey(collationKey) ?? true);
             public bool SearchAsYouType;
             public bool ShowAll;
             public bool DisplayShowAllGUI = true;
@@ -97,14 +102,14 @@ namespace ModKit {
             public void RedoCollation() {
                 _needsRedoCollation = true;
                 _collationFinished = false;
-                _searchCancellationTokenSource?.Cancel();
-                _collationCancellationTokenSource?.Cancel();
+                if (_collation != null) _collation.Cancelled = true;
                 ResetSearch();
             }
-            public void ReloadData() => needsReloadData = true;
+            public void ReloadData() {
+                needsReloadData = true;
+                if (_search != null) _search.Cancelled = true;
+            }
             private bool _updatePages = false;
-            private bool _finishedSearch = false;
-            private bool _resultsAreAllBPs = false;
             public bool isCollating = false;
             public bool isSearching = false;
             public bool startedLoadingAvailable = false;
@@ -144,6 +149,10 @@ namespace ModKit {
                     prevCollationKey = collationKey;
                     ResetSearch();
                 }
+                if (!search && _searchText != (searchTextPassedFromParent ?? "")) {
+                    _searchText = searchTextPassedFromParent ?? "";
+                    ResetSearch();
+                }
                 List<Definition> definitions = Update(current, available, search, searchKey, sortKeys, definition, collator);
                 if (search || SearchLimit < _matchCount) {
                     if (search) {
@@ -151,9 +160,8 @@ namespace ModKit {
                             indent.space();
                             ActionTextField(ref _searchText, "searchText", (text) => {
                                 if (!SearchAsYouType) return;
-                                needsReloadData = true;
-                                searchQueryChanged = true;
-                            }, () => { needsReloadData = true; searchQueryChanged = true; }, MinWidth(320), AutoWidth());
+                                ResetSearch();
+                            }, ResetSearch, MinWidth(320), AutoWidth());
                             25.space();
                             Label("Limit".localize(), ExpandWidth(false));
                             var searchLimit = SearchLimit;
@@ -176,19 +184,11 @@ namespace ModKit {
                                 25.space();
                             }
                         }
-                    } else {
-                        if (_searchText != searchTextPassedFromParent) {
-                            needsReloadData = true;
-                            _searchText = searchTextPassedFromParent;
-                            if (_searchText == null) {
-                                _searchText = "";
-                            }
-                        }
                     }
                     using (HorizontalScope()) {
                         if (search) {
                             space(indent);
-                            ActionButton("Search".localize(), () => { needsReloadData = true; }, AutoWidth());
+                            ActionButton("Search".localize(), ResetSearch, AutoWidth());
                         }
                         space(25);
                         if (_matchCount > 0 || _searchText.Length > 0) {
@@ -259,243 +259,201 @@ namespace ModKit {
                 Func<Item, Definition> definition,
                 Func<Definition, IEnumerable<string>> collator
                 ) {
-                if (Event.current.type == EventType.Layout) {
-                    if (startedLoadingAvailable) {
-                        _availableCache = available()?.ToList();
-                        if (_availableCache?.Count() > 0) {
-                            startedLoadingAvailable = false;
-                            ReloadData();
-                            if (!availableIsStatic) {
-                                _availableCache = null;
-                            }
-                        }
-                    }
-                    if (_finishedSearch || isSearching) {
-                        bool nothingToSearch = (!ShowAll && current.Count() == 0) || (ShowAll && (availableIsStatic ? _availableCache : available()).Count() == 0);
-                        // If the search has at least one result
-                        if (((cachedSearchResults?.Count ?? 0)> 0 || nothingToSearch || _resultsAreAllBPs) && (searchQueryChanged || _finishedSearch)) {
-                            Comparer<Definition> comparer = Comparer<Definition>.Create((x, y) => {
-                                var xKeys = sortKeys(x);
-                                var yKeys = sortKeys(y);
-                                for (int i = 0; i < Math.Min(xKeys.Length, yKeys.Length); i++) {
-                                    var xKey = xKeys[i] ?? "";
-                                    var yKey = yKeys[i] ?? "";
-                                    var compare = xKey.CompareTo(yKey);
-                                    if (compare != 0)
-                                        return (int)SortDirection * compare;
-                                }
-                                return (int)SortDirection * (xKeys.Length.CompareTo(yKeys.Length));
-                            });
-                            if (_finishedSearch && !searchQueryChanged) {
-                                filteredDefinitions = new List<Definition>();
-                            }
-                            if ((_doCopyToEnd && _finishedCopyToEnd) || (_resultsAreAllBPs && cachedSearchResults.Count == 0)) {
-                                _doCopyToEnd = false;
-                                _finishedCopyToEnd = false;
-                                cachedSearchResults.Clear();
-                                filteredDefinitions = tempFilteredDefinitions;
-                                if (_resultsAreAllBPs) {
-                                    filteredDefinitions.OrderBy(i => i, comparer);
-                                }
-                            } else {
-                                // If the search already finished we want to copy all results as fast as possible
-                                if (_finishedSearch && cachedSearchResults.Count < 1000) {
-                                    // This shouldn't be necessary but somehow it is
-                                    if (!(filteredDefinitions is List<Definition>)) filteredDefinitions = filteredDefinitions.ToList();
-                                    ((List<Definition>)filteredDefinitions).AddRange(cachedSearchResults);
-                                    cachedSearchResults.Clear();
-                                    ((List<Definition>)filteredDefinitions).OrderBy(i => i, comparer);
-                                } // If it's too much then even the above approach will take up to ~10 seconds on decent setups
-                                else if (_finishedSearch && !_doCopyToEnd) {
-                                    _doCopyToEnd = true;
-                                    _finishedCopyToEnd = false;
-                                    Task.Run(() => CopyToEnd(filteredDefinitions, cachedSearchResults, comparer));
-                                } // If it's not finished then we shouldn't have too many results anyway
-                                else if (!_doCopyToEnd) {
-                                    // Lock the search results
-                                    // This shouldn't be necessary but somehow it is
-                                    if (!(filteredDefinitions is List<Definition>)) filteredDefinitions = filteredDefinitions.ToList();
-                                    lock (cachedSearchResults) {
-                                        // Go through every item in the queue
-                                        while (cachedSearchResults.Count > 0) {
-                                            // Add the item into the OrderedSet filteredDefinitions
-                                            ((List<Definition>)filteredDefinitions).Add(cachedSearchResults.Dequeue());
-                                        }
-                                    }
-                                    ((List<Definition>)filteredDefinitions).Sort(comparer);
-                                }
-                            }
-                        }
-                        _matchCount = filteredDefinitions.Count();
-                        UpdatePageCount();
-                        UpdatePaginatedResults();
-                        if (_finishedSearch && cachedSearchResults?.Count == 0) {
-                            isSearching = false;
-                            _updatePages = false;
-                            _finishedSearch = false;
-                            searchQueryChanged = false;
-                            cachedSearchResults = null;
-                        }
-                    }
-                    if (_needsRedoCollation && doCollation && collator != null) {
-                        _collationFinished = false;
-                        _currentDict = current.ToDictionaryIgnoringDuplicates(definition, c => c);
-                        IEnumerable<Definition> definitions;
-                        if (ShowAll) {
-                            if (startedLoadingAvailable) {
-                                definitions = _currentDict.Keys.ToList();
-                            } else if (availableIsStatic) {
-                                definitions = _availableCache;
-                            } else {
-                                definitions = available();
-                            }
-                        } else {
-                            definitions = _currentDict.Keys.ToList();
-                        }
-                        if (!isCollating) {
-                            _collationCancellationTokenSource = new();
-                            _searchCancellationTokenSource?.Cancel();
-                            isCollating = true;
-                            _needsRedoCollation = false;
-                            Task.Run(() => Collate(definitions, collator, sortKeys));
-                        } else {
-                            _collationCancellationTokenSource.Cancel();
-                        }
-                    }
-                    if (needsReloadData && !isCollating && ((doCollation && _collationFinished) || !doCollation || collator == null)) {
-                        _currentDict = current.ToDictionaryIgnoringDuplicates(definition, c => c);
-                        IEnumerable<Definition> definitions;
-                        if (doCollation && collator != null && !_collationKeyIsNullOrAllOrDoesNotExist) {
-                            definitions = collatedDefinitions[collationKey];
-                        } else {
-                            if (ShowAll) {
-                                if (startedLoadingAvailable) {
-                                    definitions = _currentDict.Keys.ToList();
-                                } else if (availableIsStatic) {
-                                    definitions = _availableCache;
-                                } else {
-                                    definitions = available();
-                                }
-                            } else {
-                                definitions = _currentDict.Keys.ToList();
-                            }
-                        }
-                        if (!isSearching) {
-                            _searchCancellationTokenSource = new();
-                            Task.Run(() => UpdateSearchResults(_searchText, definitions, searchKey, search));
-                            if (searchQueryChanged) {
-                                filteredDefinitions = new List<Definition>();
-                            }
-                            isSearching = true;
-                            needsReloadData = false;
-                        } else {
-                            _searchCancellationTokenSource.Cancel();
-                        }
-                    }
-                    if (_updatePages) {
-                        _updatePages = false;
-                        UpdatePageCount();
-                        UpdatePaginatedResults();
+                if (Event.current.type != EventType.Layout) return _pagedResults.ToList();
+                if (_localeVersion != LocalizationManager.Version) {
+                    _localeVersion = LocalizationManager.Version;
+                    RedoCollation();
+                }
+                if (startedLoadingAvailable) {
+                    _availableCache = available()?.ToList();
+                    if (_availableCache?.Count > 0) {
+                        startedLoadingAvailable = false;
+                        if (!availableIsStatic) _availableCache = null;
+                        RedoCollation();
                     }
                 }
-                return _pagedResults?.ToList();
+                IEnumerable<Definition> Source() {
+                    if (!ShowAll || startedLoadingAvailable) return _currentDict.Keys;
+                    if (availableIsStatic) return _availableCache ??= available()?.ToList() ?? new();
+                    return available()?.ToList() ?? new List<Definition>();
+                }
+                _sortKeys = sortKeys;
+                bool groupResults = doCollation && collator != null;
+                if (!groupResults && _collation != null) {
+                    _collation.Cancelled = true;
+                    _collation = null;
+                    isCollating = false;
+                    _needsRedoCollation = true;
+                }
+                if (_needsRedoCollation && groupResults) {
+                    _currentDict = current.ToDictionaryIgnoringDuplicates(definition, c => c);
+                    StartCollation(Source(), collator, sortKeys, background: true);
+                }
+                if (_collation?.Work?.IsCompleted == true && !_collation.Cancelled) {
+                    collatedDefinitions = _collation.Work.GetAwaiter().GetResult();
+                    _collation = null;
+                    isCollating = false;
+                    _collationFinished = true;
+                }
+                if (_search != null && !_search.Cancelled) {
+                    if (_search.Work.IsCompleted) {
+                        filteredDefinitions = _search.Work.GetAwaiter().GetResult();
+                        tempFilteredDefinitions = filteredDefinitions;
+                        _search = null;
+                        _pending = null;
+                        _preview = null;
+                        isSearching = false;
+                        searchQueryChanged = false;
+                        _updatePages = true;
+                    } else if (searchQueryChanged && _pending.TryDequeue(out var row)) {
+                        do { _preview.Add(row); } while (_pending.TryDequeue(out row));
+                        filteredDefinitions = OrderedItems(_preview, SortDirection);
+                        _updatePages = true;
+                    }
+                }
+                // A pending refresh can run after the current result is published.
+                // ReloadData and ResetSearch cancel a request that must no longer be shown.
+                if (needsReloadData && (_search == null || _search.Cancelled)) {
+                    if (!groupResults || _collationFinished) {
+                        _currentDict = current.ToDictionaryIgnoringDuplicates(definition, c => c);
+                        var definitions = groupResults && collationKey != null &&
+                            !string.Equals(collationKey, "All", StringComparison.OrdinalIgnoreCase) &&
+                            collatedDefinitions.TryGetValue(collationKey, out var group) ? group : Source();
+                        StartSearch(_searchText, definitions, searchKey, search, background: true);
+                    } else if (searchQueryChanged && _matchCount > 0) {
+                        filteredDefinitions = new List<Definition>();
+                        _updatePages = true;
+                    }
+                }
+                if (_updatePages) {
+                    _matchCount = filteredDefinitions.Count();
+                    UpdatePageCount();
+                    UpdatePaginatedResults();
+                    _updatePages = false;
+                }
+                return _pagedResults.ToList();
+            }
+
+            private static IComparable[] ReadSortKeys(Definition item, Func<Definition, IComparable[]> sortKeys) {
+                try { return sortKeys?.Invoke(item) ?? Array.Empty<IComparable>(); }
+                catch (Exception ex) {
+                    Mod.Error($"Error reading sort keys for {typeof(Definition).Name}: {ex}");
+                    return Array.Empty<IComparable>();
+                }
+            }
+
+            private static int CompareKeys(IComparable[] left, IComparable[] right) {
+                for (int i = 0; i < Math.Min(left.Length, right.Length); i++) {
+                    var x = left[i];
+                    var y = right[i];
+                    int comparison = x == null ? (y == null ? 0 : -1) : y == null ? 1 : x.CompareTo(y);
+                    if (comparison != 0) return comparison;
+                }
+                return left.Length.CompareTo(right.Length);
+            }
+
+            private static List<Definition> OrderedItems(List<(Definition item, IComparable[] keys)> rows, sortDirection direction) {
+                var comparer = Comparer<IComparable[]>.Create(CompareKeys);
+                var ordered = direction == sortDirection.Descending
+                    ? rows.OrderByDescending(row => row.keys, comparer)
+                    : rows.OrderBy(row => row.keys, comparer);
+                return ordered.Select(row => row.item).ToList();
             }
 
             public void CopyToEnd(IEnumerable<Definition> filteredDefinitions, Queue<Definition> cachedSearchResults, Comparer<Definition> comparer) {
                 tempFilteredDefinitions = filteredDefinitions.Concat(cachedSearchResults);
-                if ((_collationCancellationTokenSource?.IsCancellationRequested ?? false) || (_searchCancellationTokenSource?.IsCancellationRequested ?? false)) {
+                if ((_collation?.Cancelled ?? false) || (_search?.Cancelled ?? false))
                     tempFilteredDefinitions = new List<Definition>();
-                }
-                tempFilteredDefinitions.OrderBy(i => i, comparer);
                 _finishedCopyToEnd = true;
             }
 
-            public void UpdateSearchResults(string searchTextParam,
-                IEnumerable<Definition> definitions,
-                Func<Definition, string>? searchKey,
-                bool search
-                ) {
-                _resultsAreAllBPs = false;
-                if (definitions == null) {
-                    return;
+            public void UpdateSearchResults(string searchTextParam, IEnumerable<Definition> definitions, Func<Definition, string>? searchKey, bool search)
+                => StartSearch(searchTextParam, definitions, searchKey, search, background: false);
+
+            private void StartSearch(string text, IEnumerable<Definition> definitions, Func<Definition, string?> searchKey, bool search, bool background) {
+                if (_search != null) _search.Cancelled = true;
+                var request = _search = new();
+                var pending = _pending = new();
+                _preview = new();
+                var direction = SortDirection;
+                var keys = _sortKeys;
+                bool preview = searchQueryChanged;
+                if (preview) {
+                    filteredDefinitions = new List<Definition>();
+                    _updatePages = true;
                 }
-                cachedSearchResults = new();
-                var terms = searchTextParam.Split(' ').Select(s => s.ToLower()).ToHashSet();
-                if (search && !string.IsNullOrEmpty(searchTextParam)) {
-                    foreach (var def in definitions) {
-                        if (_searchCancellationTokenSource.IsCancellationRequested) {
-                            isSearching = false;
-                            return;
-                        }
-                        if (def.GetType().ToString().Contains(searchTextParam)
-                           ) {
-                            lock (cachedSearchResults) {
-                                cachedSearchResults.Enqueue(def);
-                            }
-                        } else if (searchKey != null) {
-                            var text = searchKey(def).ToLower();
-                            if (terms.All(term => text.Matches(term))) {
-                                lock (cachedSearchResults) {
-                                    cachedSearchResults.Enqueue(def);
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    lock (cachedSearchResults) {
-                        tempFilteredDefinitions = definitions;
-                        _resultsAreAllBPs = true;
-                    }
-                }
-                _finishedSearch = true;
-            }
-            public void Collate(IEnumerable<Definition> definitions,
-                Func<Definition, IEnumerable<string>> collator,
-                Func<Definition, IComparable[]> sortKeys) {
-                var timer = new Stopwatch();
-                timer.Start();
-                collatedDefinitions = new(); 
-                
-                var definitionsWithKeys = definitions.ToDictionary(d => d, d => sortKeys(d));
-                
-                foreach (var item in definitionsWithKeys) {
-                    if (_collationCancellationTokenSource.IsCancellationRequested) {
-                        isCollating = false;
-                        return;
-                    }
+                needsReloadData = false;
+                isSearching = true;
+
+                List<Definition> Find() {
+                    var matches = new List<(Definition item, IComparable[] keys)>();
                     try {
-                        foreach (var key in collator(item.Key)) {
-                            List<Definition> group;
-                            lock (collatedDefinitions) {
-                                if (!collatedDefinitions.TryGetValue(key, out group)) {
-                                    group = new List<Definition>();
-                                    collatedDefinitions[key] = group;
+                        var terms = search && !string.IsNullOrEmpty(text)
+                            ? text.ToLower().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+                        foreach (var item in definitions ?? Enumerable.Empty<Definition>()) {
+                            if (request.Cancelled) return new();
+                            if (terms.Length > 0 && !item.GetType().ToString().Contains(text)) {
+                                string label;
+                                try { label = searchKey?.Invoke(item)?.ToLower(); }
+                                catch (Exception ex) {
+                                    Mod.Error($"Error reading search text for {typeof(Definition).Name}: {ex}");
+                                    continue;
                                 }
+                                if (label == null || !terms.All(term => label.Matches(term))) continue;
                             }
-                            group.Add(item.Key);
+                            var row = (item, ReadSortKeys(item, keys));
+                            matches.Add(row);
+                            if (preview && terms.Length > 0) pending.Enqueue(row);
                         }
+                        return request.Cancelled ? new() : OrderedItems(matches, direction);
                     } catch (Exception ex) {
-                        Mod.Error($"Error collation definition {item.Key}:\n{ex}");
+                        if (!request.Cancelled) Mod.Error($"Error searching definitions: {ex}");
+                        return new();
                     }
                 }
-                foreach (var group in collatedDefinitions.Values) {
-                    group.Sort((x, y) => {
-                        var xKeys = definitionsWithKeys[x];
-                        var yKeys = definitionsWithKeys[y];
-                        for (int i = 0; i < Math.Min(xKeys.Length, yKeys.Length); i++) {
-                            var xKey = xKeys[i] ?? "";
-                            var yKey = yKeys[i] ?? "";
-                            var compare = xKey.CompareTo(yKey);
-                            if (compare != 0)
-                                return (int)SortDirection * compare;
+                request.Work = background ? Task.Run(Find) : Task.FromResult(Find());
+            }
+
+            public void Collate(IEnumerable<Definition> definitions, Func<Definition, IEnumerable<string>> collator, Func<Definition, IComparable[]> sortKeys)
+                => StartCollation(definitions, collator, sortKeys, background: false);
+
+            private void StartCollation(IEnumerable<Definition> definitions, Func<Definition, IEnumerable<string>> collator,
+                Func<Definition, IComparable[]> sortKeys, bool background) {
+                if (_collation != null) _collation.Cancelled = true;
+                var request = _collation = new();
+                var direction = SortDirection;
+                _needsRedoCollation = false;
+                _collationFinished = false;
+                isCollating = true;
+
+                Dictionary<string, List<Definition>> Group() {
+                    var groups = new Dictionary<string, List<(Definition item, IComparable[] keys)>>();
+                    try {
+                        foreach (var item in definitions ?? Enumerable.Empty<Definition>()) {
+                            if (request.Cancelled) return new();
+                            try {
+                                var row = (item, ReadSortKeys(item, sortKeys));
+                                foreach (var key in collator(item).Distinct()) {
+                                    if (!groups.TryGetValue(key, out var members)) groups[key] = members = new();
+                                    members.Add(row);
+                                }
+                            } catch (Exception ex) {
+                                Mod.Error($"Error collating definition {item}: {ex}");
+                            }
                         }
-                        return (int)SortDirection * (xKeys.Length.CompareTo(yKeys.Length));
-                    });
+                        return request.Cancelled ? new() : groups.ToDictionary(pair => pair.Key, pair => OrderedItems(pair.Value, direction));
+                    } catch (Exception ex) {
+                        if (!request.Cancelled) Mod.Error($"Error sorting groups: {ex}");
+                        return new();
+                    }
                 }
-                _collationFinished = true;
-                isCollating = false;
-                timer.Stop();
-                Mod.Log($"Collation finished in {timer.ElapsedMilliseconds} milliseconds");
+                request.Work = background ? Task.Run(Group) : Task.FromResult(Group());
+                if (!background) {
+                    collatedDefinitions = request.Work.Result;
+                    _collation = null;
+                    isCollating = false;
+                    _collationFinished = true;
+                }
             }
             public void UpdatePageCount() {
                 if (SearchLimit > 0) {

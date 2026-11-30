@@ -1,6 +1,5 @@
 ﻿using HarmonyLib;
 using Kingmaker.Blueprints.Items;
-using Kingmaker.Blueprints.Root;
 using Kingmaker.Items;
 using Kingmaker.UI.Common;
 using Kingmaker.UI.MVVM._PCView.Slots;
@@ -24,26 +23,19 @@ namespace ToyBox.Inventory {
                 filterView.ReloadFilterOptions();
             }
         }
+        internal static void RefreshLocalizedLabels() {
+            var labels = EnhancedInventory.FilterOptions();
+            foreach (var view in KnownFilterViews) {
+                if (view == null || view.m_Dropdown == null || view.m_Dropdown.options.Count != labels.Count ||
+                    view.m_DropdownValues.Count != labels.Count) continue;
+                for (int i = 0; i < labels.Count; i++) view.m_DropdownValues[i] = labels[i];
+                EnhancedInventory.RefreshDropdownLabels(view.m_Dropdown, labels);
+            }
+        }
         private static void ReloadFilterOptions(this ItemsFilterSearchPCView filterView) {
             if (!Settings.toggleEnhancedInventory) return;
             filterView.m_DropdownValues.Clear();
-            List<string> options = new List<string>();
-
-            foreach (var flag in EnumHelper.ValidFilterCategories) {
-                if (Main.Settings.SearchFilterCategories.HasFlag(flag)
-                    && EnhancedInventory.FilterCategoryMap.TryGetValue(flag, out var entry)
-                   ) {
-                    (int index, string text) = entry;
-                    if (text == null) {
-                        //Mod.Log($"adding {flag} : {text}");
-                        text = LocalizedTexts.Instance.ItemsFilter.GetText((ItemsFilter.FilterType)index);
-                        EnhancedInventory.FilterCategoryMap[flag] = (index, text);
-                    }
-                    //Mod.Log($"flag: {flag} - text: {text}");
-                    options.Add(text);
-                    filterView.m_DropdownValues.Add(text);
-                }
-            }
+            filterView.m_DropdownValues.AddRange(EnhancedInventory.FilterOptions());
             filterView.SetupDropdown();
         }
         [HarmonyPatch(nameof(ItemsFilterSearchPCView.Initialize), new Type[] { })]

@@ -304,7 +304,8 @@ namespace ToyBox {
                                 // Applying again in case the game decided to change the modifier. Since this is an OnGUI it'll still only happen if the GUI is open though.
                                 ch.Descriptor().State.Size = tmpSize;
                             }
-                            var names = Enum.GetNames(typeof(Kingmaker.Enums.Size)).Prepend("None").Select(name => name.localize()).ToArray();
+                            var names = Enum.GetNames(typeof(Kingmaker.Enums.Size)).Prepend("None")
+                                .Select(name => $"ToyBox.Party.Size.{name}".localize(name)).ToArray();
                             ActionSelectionGrid(
                                 ref tmp,
                                 names,

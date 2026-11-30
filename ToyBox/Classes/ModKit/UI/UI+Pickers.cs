@@ -228,6 +228,11 @@ namespace ModKit {
             return items[selectedIndex];
         }
 
+        // A category keeps its original key when its visible caption is translated.
+        private static bool MatchesPickerSearch<T>(T item, Func<T, string?> titler, string query) where T : class =>
+            string.IsNullOrEmpty(query) || item?.ToString()?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            titler(item)?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+
         // GridPicker
 
         public static bool GridPicker<T>(
@@ -241,6 +246,12 @@ namespace ModKit {
                 GUIStyle style,
                 params GUILayoutOption[] options
                 ) where T : class {
+            return DrawGridPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, xCols, style, false, options);
+        }
+
+        private static bool DrawGridPicker<T>(string? title, ref T selected, List<T> items, string unselectedTitle,
+            Func<T, string?> titler, ref string searchText, int xCols, GUIStyle style, bool keepHiddenSelection,
+            params GUILayoutOption[] options) where T : class {
             options = options.AddDefaults();
             if (style == null)
                 style = GUI.skin.button;
@@ -253,13 +264,14 @@ namespace ModKit {
                     () => { },
                     xCols == 1 ? options : new GUILayoutOption[] { Width(300) });
                 if (searchText?.Length > 0) {
-                    var searchStr = searchText.ToLower();
-                    items = items.Where(i => titler(i).ToLower().Contains(searchStr)).ToList();
+                    var query = searchText;
+                    items = items.Where(i => MatchesPickerSearch(i, titler, query)).ToList();
                 }
             }
             var selectedItemIndex = items.IndexOf(selected);
             if (items.Count() > 0) {
-                var newSelected = selected;
+                // A passive redraw can hide the current raw key when the captions or page change.
+                var hidden = keepHiddenSelection && !changed && selected != null && selectedItemIndex < 0;
                 var titles = items.Select(i => titler(i));
                 var hasUnselectedTitle = unselectedTitle != null;
                 if (hasUnselectedTitle) {
@@ -267,7 +279,8 @@ namespace ModKit {
                     selectedItemIndex += 1;
                 }
                 var adjustedIndex = Math.Max(0, selectedItemIndex);
-                if (adjustedIndex != selectedItemIndex) {
+                if (hidden) selectedItemIndex = -1;
+                else if (adjustedIndex != selectedItemIndex) {
                     selectedItemIndex = adjustedIndex;
                     changed = true;
                 }
@@ -278,6 +291,7 @@ namespace ModKit {
                     index => { changed = true; },
                     style,
                     options);
+                if (hidden && !changed) return false;
                 if (hasUnselectedTitle)
                     selectedItemIndex -= 1;
                 selected = selectedItemIndex >= 0 ? items[selectedItemIndex] : null;
@@ -318,6 +332,12 @@ namespace ModKit {
                 GUIStyle style,
                 params GUILayoutOption[] options
             ) where T : class {
+            return DrawVPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, extras, style, false, options);
+        }
+
+        private static bool DrawVPicker<T>(string? title, ref T selected, List<T> items, string unselectedTitle,
+            Func<T, string?> titler, ref string searchText, Action extras, GUIStyle style, bool keepHiddenSelection,
+            params GUILayoutOption[] options) where T : class {
             if (style == null)
                 style = GUI.skin.button;
             var changed = false;
@@ -325,7 +345,7 @@ namespace ModKit {
                 Label(title, options);
             extras?.Invoke();
             Div();
-            changed = GridPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, 1, options);
+            changed = DrawGridPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, 1, buttonStyle, keepHiddenSelection, options);
             return changed;
         }
         public static bool VPicker<T>(
@@ -347,6 +367,12 @@ namespace ModKit {
                 params GUILayoutOption[] options
                 ) where T : class
             => VPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, () => { }, buttonStyle, options);
+        internal static bool CategoryPicker<T>(string? title, ref T selected, List<T> items, string unselectedTitle,
+            Func<T, string?> titler, ref string searchText, params GUILayoutOption[] options) where T : class {
+            bool keep = selected != null && items.Contains(selected);
+            return DrawVPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, null, buttonStyle, keep, options);
+        }
+
         public static bool PagedVPicker<T>(string? title,
         ref T selected, List<T> items,
         string unselectedTitle,
@@ -356,12 +382,19 @@ namespace ModKit {
         ref int currentPage,
         params GUILayoutOption[] options
         ) where T : class {
+            return PagedVPicker(title, ref selected, items, unselectedTitle, titler, ref searchText,
+                ref pageSize, ref currentPage, false, options);
+        }
+
+        internal static bool PagedVPicker<T>(string? title, ref T selected, List<T> items, string unselectedTitle,
+            Func<T, string?> titler, ref string searchText, ref int pageSize, ref int currentPage,
+            bool keepHiddenSelection, params GUILayoutOption[] options) where T : class {
             var text = searchText;
             using (VerticalScope(GUI.skin.box)) {
                 10.space();
                 if (items != null) {
-                    var fittingItems = items.Where(i => i.ToString().ToLower().Contains(text.ToLower()));
-                    var itemCount = fittingItems.Count();
+                    var fittingItems = items.Where(i => MatchesPickerSearch(i, titler, text)).ToList();
+                    var itemCount = fittingItems.Count;
                     var totalPages = (int)Math.Ceiling((double)itemCount / pageSize);
                     using (HorizontalScope()) {
                         Label("Limit".localize(), ExpandWidth(false));
@@ -393,12 +426,14 @@ namespace ModKit {
                                 maybeNewPage += 1;
                             }
                         }, AutoWidth());
+                        if (maybeNewPage != currentPage) keepHiddenSelection = false;
                         currentPage = maybeNewPage;
                     }
                     var offset = Math.Min(itemCount, (currentPage - 1) * pageSize);
                     var limit = Math.Min(pageSize, Math.Max(itemCount, itemCount - pageSize));
-                    var empty = string.Empty;
-                    return VPicker(title, ref selected, fittingItems.ToList().Skip(offset).Take(limit).ToList(), unselectedTitle, titler, ref searchText, options);
+                    bool keep = keepHiddenSelection && selected != null && items.Contains(selected);
+                    return DrawVPicker(title, ref selected, fittingItems.Skip(offset).Take(limit).ToList(), unselectedTitle,
+                        titler, ref searchText, null, buttonStyle, keep, options);
                 } else {
                     return VPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, options);
                 }

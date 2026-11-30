@@ -76,7 +76,11 @@ namespace ToyBox {
             actionsForType[type] = list.ToArray();
         }
 
-        public string? name { get; protected set; }
+        public string? Key { get; private set; }
+        public string? name {
+            get => Key?.localize();
+            protected set => Key = value;
+        }
 
         public Perform action;
 
@@ -125,25 +129,25 @@ namespace ToyBox {
 
         public static void InitializeActions() {
             var flags = Game.Instance.Player.UnlockableFlags;
-            BlueprintAction.Register<BlueprintAreaPreset>("Load Preset".localize(), (bp, ch, n, l) => {
+            BlueprintAction.Register<BlueprintAreaPreset>("Load Preset", (bp, ch, n, l) => {
                 LoadingProcess.Instance.StartCoroutine(CheatsTransfer.NewGameCoroutine(bp));
             }, null, false, true);
-            BlueprintAction.Register<BlueprintItem>("Add".localize(),
+            BlueprintAction.Register<BlueprintItem>("Add",
                                                     (bp, ch, n, index) => Game.Instance.Player.Inventory.Add(bp, n), isRepeatable: true);
 
-            BlueprintAction.Register<BlueprintItem>("Remove".localize(),
+            BlueprintAction.Register<BlueprintItem>("Remove",
                                                     (bp, ch, n, index) => Game.Instance.Player.Inventory.Remove(bp, n),
                                                     (bp, ch, index) => Game.Instance.Player.Inventory.Contains(bp), true);
 
-            BlueprintAction.Register<BlueprintUnit>("Spawn".localize(),
+            BlueprintAction.Register<BlueprintUnit>("Spawn",
                                                     (bp, ch, n, index) => Actions.SpawnUnit(bp, n), isRepeatable: true);
 
             // Facts
-            BlueprintAction.Register<BlueprintUnitFact>("Add".localize(),
+            BlueprintAction.Register<BlueprintUnitFact>("Add",
                                                        (bp, ch, n, index) => ch.AddFact(bp),
                                                        (bp, ch, index) => !ch.Facts.List.Select(f => f.Blueprint).Contains(bp));
 
-            BlueprintAction.Register<BlueprintUnitFact>("Remove".localize(),
+            BlueprintAction.Register<BlueprintUnitFact>("Remove",
                                                        (bp, ch, n, index) => ch.RemoveFact(bp),
                                                         (bp, ch, index) => ch.Facts.List.Select(f => f.Blueprint).Contains(bp));
 
@@ -158,15 +162,15 @@ namespace ToyBox {
             //    );
 
             // Teleport
-            BlueprintAction.Register<BlueprintAreaEnterPoint>("Teleport".localize(), (enterPoint, ch, n, index) => Teleport.To(enterPoint));
-            BlueprintAction.Register<BlueprintArea>("Teleport".localize(), (area, ch, n, index) => Teleport.To(area));
+            BlueprintAction.Register<BlueprintAreaEnterPoint>("Teleport", (enterPoint, ch, n, index) => Teleport.To(enterPoint));
+            BlueprintAction.Register<BlueprintArea>("Teleport", (area, ch, n, index) => Teleport.To(area));
 
             // Quests
-            BlueprintAction.Register<BlueprintQuest>("Start".localize(),
+            BlueprintAction.Register<BlueprintQuest>("Start",
                                                      (bp, ch, n, index) => Game.Instance.Player.QuestBook.GiveObjective(bp.Objectives.First()),
                                                      (bp, ch, index) => Game.Instance.Player.QuestBook.GetQuest(bp) == null);
 
-            BlueprintAction.Register<BlueprintQuest>("Complete".localize(),
+            BlueprintAction.Register<BlueprintQuest>("Complete",
                                                      (bp, ch, n, index) => {
                                                          foreach (var objective in bp.Objectives) {
                                                              Game.Instance.Player.QuestBook.CompleteObjective(objective);
@@ -174,44 +178,44 @@ namespace ToyBox {
                                                      }, (bp, ch, index) => Game.Instance.Player.QuestBook.GetQuest(bp)?.State == QuestState.Started);
 
             // Quests Objectives
-            BlueprintAction.Register<BlueprintQuestObjective>("Start".localize(),
+            BlueprintAction.Register<BlueprintQuestObjective>("Start",
                                                               (bp, ch, n, index) => Game.Instance.Player.QuestBook.GiveObjective(bp),
                                                               (bp, ch, index) => Game.Instance.Player.QuestBook.GetQuest(bp.Quest) == null);
 
-            BlueprintAction.Register<BlueprintQuestObjective>("Complete".localize(),
+            BlueprintAction.Register<BlueprintQuestObjective>("Complete",
                                                               (bp, ch, n, index) => Game.Instance.Player.QuestBook.CompleteObjective(bp),
                                                               (bp, ch, index) => Game.Instance.Player.QuestBook.GetQuest(bp.Quest)?.State == QuestState.Started);
 
             // Etudes
-            BlueprintAction.Register<BlueprintEtude>("Start".localize(),
+            BlueprintAction.Register<BlueprintEtude>("Start",
                                                      (bp, ch, n, index) => Game.Instance.Player.EtudesSystem.StartEtude(bp),
                                                      (bp, ch, index) => Game.Instance.Player.EtudesSystem.EtudeIsNotStarted(bp));
-            BlueprintAction.Register<BlueprintEtude>("Unstart".localize(),
+            BlueprintAction.Register<BlueprintEtude>("Unstart",
                                                      (bp, ch, n, index) =>
                                                          Game.Instance.Player.EtudesSystem.UnstartEtude(bp),
                                                      (bp, ch, index) => !Game.Instance.Player.EtudesSystem.EtudeIsNotStarted(bp));
-            BlueprintAction.Register<BlueprintEtude>("Complete".localize(),
+            BlueprintAction.Register<BlueprintEtude>("Complete",
                                                      (bp, ch, n, index) => Game.Instance.Player.EtudesSystem.MarkEtudeCompleted(bp),
                                                      (bp, ch, index) => !Game.Instance.Player.EtudesSystem.EtudeIsNotStarted(bp) &&
                                                                         !Game.Instance.Player.EtudesSystem.EtudeIsCompleted(bp));
             // Flags
-            BlueprintAction.Register<BlueprintUnlockableFlag>("Unlock".localize(),
+            BlueprintAction.Register<BlueprintUnlockableFlag>("Unlock",
                 (bp, ch, n, index) => flags.Unlock(bp),
                 (bp, ch, index) => !flags.IsUnlocked(bp));
 
-            BlueprintAction.Register<BlueprintUnlockableFlag>("Lock".localize(),
+            BlueprintAction.Register<BlueprintUnlockableFlag>("Lock",
                 (bp, ch, n, index) => flags.Lock(bp),
                 (bp, ch, index) => flags.IsUnlocked(bp));
 
-            BlueprintAction.Register<BlueprintUnlockableFlag>(">".localize(),
+            BlueprintAction.Register<BlueprintUnlockableFlag>(">",
                 (bp, ch, n, index) => flags.SetFlagValue(bp, flags.GetFlagValue(bp) + n),
                 (bp, ch, index) => flags.IsUnlocked(bp));
 
-            BlueprintAction.Register<BlueprintUnlockableFlag>("<".localize(),
+            BlueprintAction.Register<BlueprintUnlockableFlag>("<",
                 (bp, ch, n, index) => flags.SetFlagValue(bp, flags.GetFlagValue(bp) - n),
                 (bp, ch, index) => flags.IsUnlocked(bp));
             // Cutscenes
-            BlueprintAction.Register<Cutscene>("Play".localize(), (bp, ch, n, index) => {
+            BlueprintAction.Register<Cutscene>("Play", (bp, ch, n, index) => {
                 Actions.ToggleModWindow();
                 var cutscenePlayerData = CutscenePlayerData.Queue.FirstOrDefault(c => c.PlayActionId == bp.name);
 

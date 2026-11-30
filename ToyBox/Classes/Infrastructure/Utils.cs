@@ -56,6 +56,30 @@ namespace ToyBox {
             return obj;
         }
 
+        internal static string InventoryFileName(string typeKey, string currentCaption, string directory, string locales, bool importing) {
+            string Existing(string caption) {
+                if (string.IsNullOrWhiteSpace(caption) || caption == "." || caption == ".." ||
+                    caption.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || caption.IndexOfAny(new[] { '/', '\\', ':' }) >= 0) return null;
+                var name = caption + ".json";
+                return File.Exists(Path.Combine(directory, name)) ? name : null;
+            }
+            string canonical = typeKey + ".json";
+            var current = Existing(currentCaption);
+            if (current != null) return current;
+            if (!importing || File.Exists(Path.Combine(directory, canonical)) || !Directory.Exists(locales)) return canonical;
+            // Older releases saved the translated caption. Try the other installed dictionaries on import only.
+            foreach (var file in Directory.EnumerateFiles(locales, "*.json").OrderBy(path => path, StringComparer.Ordinal)) {
+                try {
+                    var language = Language.Deserialize(file);
+                    if (language?.Strings != null && language.Strings.TryGetValue(typeKey, out var caption) && Existing(caption) is string legacy)
+                        return legacy;
+                } catch (JsonException) { }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return canonical;
+        }
+
         public static void Export(this List<ItemEntity> items, string filename) {
             var guids = items.Select(i => i.Blueprint.AssetGuid.ToString()).ToList();
             SaveToFile(guids, filename);

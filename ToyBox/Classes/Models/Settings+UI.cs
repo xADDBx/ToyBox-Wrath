@@ -102,6 +102,7 @@ namespace ToyBox {
                         if (GridPicker<CultureInfo>("Culture", ref uiCulture, cultures, null, ci => $"{ci.Name.Cyan().Bold()} {ci.DisplayName.Orange()}", ref cultureSearchText, 6, rarityButtonStyle, Width(ummWidth - 350))) {
                             Mod.ModKitSettings.uiCultureCode = uiCulture.Name;
                             LocalizationManager.Update();
+                            EnhancedInventory.RefreshLocalizedLabels();
                         }
                     }
                 },

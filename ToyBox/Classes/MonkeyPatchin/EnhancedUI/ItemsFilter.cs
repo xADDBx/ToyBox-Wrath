@@ -138,7 +138,9 @@ namespace ToyBox.Inventory {
                 }
 
                 if (Main.Settings.InventorySearchCriteria.HasFlag(InventorySearchCriteria.ItemType)) {
-                    __result |= blueprintItem.ItemType.ToString().IndexOf(SearchContents, StringComparison.OrdinalIgnoreCase) >= 0;
+                    var type = blueprintItem.ItemType.ToString();
+                    __result |= type.IndexOf(SearchContents, StringComparison.OrdinalIgnoreCase) >= 0
+                                || type.localize(type).IndexOf(SearchContents, StringComparison.OrdinalIgnoreCase) >= 0;
                 }
 
                 if (Main.Settings.InventorySearchCriteria.HasFlag(InventorySearchCriteria.ItemSubtype)) {
@@ -232,7 +234,7 @@ namespace ToyBox.Inventory {
                 }
                 foreach (ItemsFilter.FilterType filterType in Enum.GetValues(typeof(ExpandedFilterType))) {
                     var entry = EnhancedInventory.FilterCategoryMap.Values.FirstOrDefault(e => e.index == (int)filterType);
-                    if (entry.title.Matches(searchRequest)) {
+                    if (entry.titleKey is { } key && key.localize(key).Matches(searchRequest)) {
                         __result = ItemsFilter.ShouldShowItem(item, filterType);
                         return false;
                     }
