@@ -166,7 +166,7 @@ namespace ToyBox {
                 try {
                     if (Settings.showAssetIDs)
                         ClipboardLabel(blueprint.AssetGuid.ToString(), AutoWidth());
-                    Label(RichText.Green(blueprint.Description.StripHTML().MarkedSubstring(browser.SearchText)), Width(remainingWidth - 100));
+                    Label(RichText.Green((blueprint.GetDescription() ?? "").MarkedSubstring(browser.SearchText)), Width(remainingWidth - 100));
                 } catch (Exception e) {
                     Mod.Warn($"Error in blueprint: {blueprint.AssetGuid}");
                     Mod.Warn($"         name: {blueprint.name}");
@@ -189,7 +189,7 @@ namespace ToyBox {
                         ch?.FeatureSelectionEntries(featureSelection),
                         () => featureSelection.AllFeatures.OrderBy(f => f.Name),
                         e => e.feature,
-                        f => $"{GetSearchKey(f)} " + (Settings.searchDescriptions ? f.Description : ""),
+                        f => $"{GetSearchKey(f)} " + (Settings.searchDescriptions ? f.GetDescription() : ""),
                         f => (new[] { GetTitle(f) }),
                         null,
                         (BlueprintFeature f, FeatureSelectionEntry selectionEntry) => {
@@ -338,7 +338,7 @@ namespace ToyBox {
                     fact,
                     BlueprintLoader.Shared.GetBlueprintsOfType<Definition>,
                     (feature) => (Definition)feature.Blueprint,
-                    (blueprint) => $"{GetSearchKey(blueprint)}" + (Settings.searchDescriptions ? $"{blueprint.Description}" : ""),
+                    (blueprint) => $"{GetSearchKey(blueprint)}" + (Settings.searchDescriptions ? blueprint.GetDescription() : ""),
                     blueprint => new[] { GetSortKey(blueprint) },
                     () => {
                         using (HorizontalScope()) {

@@ -27,6 +27,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.EntitySystem.Stats;
 using ModKit;
+using GameLocalization = Kingmaker.Localization.LocalizationManager;
 using Kingmaker.PubSubSystem;
 using Kingmaker.UI._ConsoleUI.InputLayers.InGameLayer;
 using Kingmaker;
@@ -56,6 +57,8 @@ namespace ToyBox {
         private ToggleWorkaround m_metamagic_checkbox;
         private Button m_learn_scrolls_button;
 
+        private (int version, Kingmaker.Localization.Shared.Locale locale, Kingmaker.Localization.LocalizationPack pack)? m_label_language;
+        private string m_count_suffix;
         private string m_localized_fort;
         private string m_localized_reflex;
         private string m_localized_will;
@@ -81,7 +84,7 @@ namespace ToyBox {
             });
             var mainContainer = transform.Find("MainContainer");
             Mod.Debug($"EnhancedSpellbookController - Awake - {mainContainer}");
-            m_search_bar = new SearchBar(mainContainer, "Enter spell name...".localize());
+            m_search_bar = new SearchBar(mainContainer, null);
             m_search_bar.GameObject.transform.localScale = new Vector3(0.85f, 0.85f, 1.0f);
             m_search_bar.GameObject.transform.localPosition = new Vector2(-61.0f, 386.0f);
             m_search_bar.DropdownIconObject.SetActive(false);
@@ -93,22 +96,6 @@ namespace ToyBox {
                 m_deferred_update = true;
                 m_scroll_bar.ScrollToTop();
             });
-
-            // Setup string options...
-
-            m_localized_fort = LocalizedTexts.Instance.Stats.Entries.FirstOrDefault(i => i.Stat == StatType.SaveFortitude)?.Text;
-            m_localized_reflex = LocalizedTexts.Instance.Stats.Entries.FirstOrDefault(i => i.Stat == StatType.SaveReflex)?.Text;
-            m_localized_will = LocalizedTexts.Instance.Stats.Entries.FirstOrDefault(i => i.Stat == StatType.SaveWill)?.Text;
-
-            List<string> options = Enum.GetValues(typeof(SpellbookFilter)).Cast<SpellbookFilter>().Select(i => i.ToString()).ToList();
-            options[(int)SpellbookFilter.NoFilter] = "No Filter".localize();
-            options[(int)SpellbookFilter.TargetsFortitude] = string.Format("Spell Targets {0}", m_localized_fort);
-            options[(int)SpellbookFilter.TargetsReflex] = string.Format("Spell Targets {0}", m_localized_reflex);
-            options[(int)SpellbookFilter.TargetsWill] = string.Format("Spell Targets {0}", m_localized_will);
-            options[(int)SpellbookFilter.SupportsMetamagic] = string.Format("Supports Metamagic");
-
-            m_search_bar.Dropdown.AddOptions(options);
-            m_search_bar.UpdatePlaceholder();
 
             // Grab the title label so we can stick spell counts in it
             m_title_label = transform.Find("MainContainer/Information/MainTitle/TitleLabel").GetComponent<TextMeshProUGUI>();
@@ -140,7 +127,6 @@ namespace ToyBox {
             GameObject all_spells_button = Instantiate(transform.Find("MainContainer/KnownSpells/Toggle").gameObject, transform.Find("MainContainer/KnownSpells"));
             all_spells_button.name = "ToggleAllSpells";
             all_spells_button.transform.localPosition = new Vector2(501.0f, -405.0f);
-            all_spells_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show All Spell Levels".localize();
             m_all_spells_checkbox = all_spells_button.GetComponent<ToggleWorkaround>();
             m_all_spells_checkbox.onValueChanged.AddListener(delegate {
                 m_deferred_update = true;
@@ -151,7 +137,6 @@ namespace ToyBox {
             GameObject metamagic_button = Instantiate(transform.Find("MainContainer/KnownSpells/Toggle").gameObject, transform.Find("MainContainer/KnownSpells"));
             metamagic_button.name = "ToggleMetamagic";
             metamagic_button.transform.localPosition = new Vector2(501.0f, -480.0f);
-            metamagic_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show Metamagic".localize();
             m_metamagic_checkbox = metamagic_button.GetComponent<ToggleWorkaround>();
             m_metamagic_checkbox.onValueChanged.AddListener(delegate {
                 m_deferred_update = true;
@@ -163,7 +148,6 @@ namespace ToyBox {
             GameObject possible_spells_button = Instantiate(transform.Find("MainContainer/KnownSpells/Toggle").gameObject, transform.Find("MainContainer/KnownSpells"));
             possible_spells_button.name = "TogglePossibleSpells";
             possible_spells_button.transform.localPosition = new Vector2(501.0f, -443.0f);
-            possible_spells_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show Unlearned Spells".localize();
             m_possible_spells_checkbox = possible_spells_button.GetComponent<ToggleWorkaround>();
             m_possible_spells_checkbox.onValueChanged.AddListener(delegate {
                 m_deferred_update = true;
@@ -207,15 +191,56 @@ namespace ToyBox {
                 });
             }
             UpdateLearnScrollButton();
+            RefreshLocalizedLabels();
         }
 
         private void OnEnable() {
             m_spellbook = null;
         }
 
+        private List<string> FilterLabels() {
+            var stats = LocalizedTexts.Instance?.Stats?.Entries;
+            string SaveName(StatType stat, string fallback) {
+                var text = stats?.FirstOrDefault(entry => entry != null && entry.Stat == stat)?.Text?.ToString();
+                return BlueprintExtensions.HasUsableGameText(text) ? text : fallback;
+            }
+
+            m_localized_fort = SaveName(StatType.SaveFortitude, "Fortitude");
+            m_localized_reflex = SaveName(StatType.SaveReflex, "Reflex");
+            m_localized_will = SaveName(StatType.SaveWill, "Will");
+            return Enum.GetValues(typeof(SpellbookFilter)).Cast<SpellbookFilter>().Select(filter => filter switch {
+                SpellbookFilter.NoFilter => "No Filter".localize(),
+                SpellbookFilter.AOE => "AOE".localize(),
+                SpellbookFilter.Touch => "Touch".localize(),
+                SpellbookFilter.TargetsFortitude => "Spell Targets {0}".FormatLocalized(m_localized_fort),
+                SpellbookFilter.TargetsReflex => "Spell Targets {0}".FormatLocalized(m_localized_reflex),
+                SpellbookFilter.TargetsWill => "Spell Targets {0}".FormatLocalized(m_localized_will),
+                SpellbookFilter.SupportsMetamagic => "Supports Metamagic".localize(),
+                _ => filter.ToString()
+            }).ToList();
+        }
+
+        private void RefreshLocalizedLabels() {
+            var language = (LocalizationManager.Version, GameLocalization.CurrentLocale, GameLocalization.CurrentPack);
+            if (m_label_language == language) return;
+            var labels = FilterLabels();
+            if (m_search_bar.Dropdown.options.Count == 0)
+                m_search_bar.Dropdown.AddOptions(labels);
+            else
+                EnhancedInventory.RefreshDropdownLabels(m_search_bar.Dropdown, labels);
+            m_search_bar.SetInputPlaceholder("Enter spell name...".localize());
+            m_search_bar.UpdatePlaceholder();
+            m_all_spells_checkbox.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show All Spell Levels".localize();
+            m_possible_spells_checkbox.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show Unlearned Spells".localize();
+            m_metamagic_checkbox.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show Metamagic".localize();
+            m_label_language = language;
+            m_deferred_update = true;
+        }
+
         private void Update() {
             //Mod.Log($"EnhancedSpellbookController - Update");
 
+            RefreshLocalizedLabels();
             m_deferred_update |= m_spellbook == null;
 
             if (m_spellbook == null) {
@@ -270,10 +295,20 @@ namespace ToyBox {
         }
 
         void UpdateSpellCount(int count) {
-            m_title_label?.AddSuffix($" ({count} spells)".Size(25), '(');
+            if (m_title_label == null) return;
+            var title = m_title_label.text;
+            if (m_count_suffix != null && title.EndsWith(m_count_suffix, StringComparison.Ordinal))
+                title = title.Substring(0, title.Length - m_count_suffix.Length);
+            m_count_suffix = " ({0} spells)".FormatLocalized(count).Size(25);
+            m_title_label.text = title + m_count_suffix;
         }
-        void RemoveSpellCount() {
-            m_title_label?.AddSuffix(null, '(');
+
+        private static bool MatchesSchool(BlueprintAbility spell, string text) {
+            var key = spell.School.ToString();
+            if (key.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            var native = LocalizedTexts.Instance?.SpellSchoolNames?.GetText(spell.School);
+            return (BlueprintExtensions.HasUsableGameText(native) && native.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0)
+                   || SearchAndPick.GetCategoryCaption("Spells", key).IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private bool ShouldShowSpell(BlueprintAbility spell, SpellbookFilter filter) {
@@ -302,7 +337,7 @@ namespace ToyBox {
                 return true;
             } else if (Main.Settings.SpellbookSearchCriteria.HasFlag(SpellbookSearchCriteria.SpellSaves) && save.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) {
                 return true;
-            } else if (Main.Settings.SpellbookSearchCriteria.HasFlag(SpellbookSearchCriteria.SpellSchool) && spell.School.ToString().IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) {
+            } else if (Main.Settings.SpellbookSearchCriteria.HasFlag(SpellbookSearchCriteria.SpellSchool) && MatchesSchool(spell, text)) {
                 return true;
             }
 
@@ -422,7 +457,7 @@ namespace ToyBox {
             List<ItemEntity> learnable_scrolls = GetLearnableScrolls();
             m_learn_scrolls_button.interactable = learnable_scrolls.Count > 0;
             TextMeshProUGUI title_text = m_learn_scrolls_button.transform.Find("MenuTitle").GetComponent<TextMeshProUGUI>();
-            title_text.text = string.Format("Learn {0} scrolls".localize(), learnable_scrolls.Count);
+            title_text.text = "Learn {0} scrolls".FormatLocalized(learnable_scrolls.Count);
         }
     }
 }

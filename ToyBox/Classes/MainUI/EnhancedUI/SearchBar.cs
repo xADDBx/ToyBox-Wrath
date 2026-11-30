@@ -46,7 +46,7 @@ namespace ToyBox {
                 DropdownButton.OnLeftClick.AddListener(delegate { OnDropdownButton(); });
             }
             Object.Destroy(GameObject.GetComponent<CharGenFeatureSearchPCView>()); // controller from where we stole the search bar
-            InputField.transform.Find("Text Area/Placeholder").GetComponent<TextMeshProUGUI>().SetText(placeholder);
+            SetInputPlaceholder(placeholder);
 
             if (withDropdown) {
                 Dropdown.ClearOptions();
@@ -61,6 +61,9 @@ namespace ToyBox {
         }
 
         public void FocusSearchBar() => OnInputClick();
+
+        internal void SetInputPlaceholder(string text) =>
+            InputField.transform.Find("Text Area/Placeholder").GetComponent<TextMeshProUGUI>().SetText(text);
 
         public void UpdatePlaceholder() => PlaceholderText.text = string.IsNullOrEmpty(InputField.text) ? "Search...".localize() : InputField.text;
 

@@ -9198,6 +9198,11 @@
     "ToyBox.Search.Category.Facts.SettlementBlueprintArea": "定居点区域",
     "ToyBox.Search.Category.Cues.KingdomProjectIsDone": "圣教军项目已完成",
     "ToyBox.Search.Category.Cues.KingdomLeaderIs": "圣教军将领条件",
-    "ToyBox.Search.Category.Etudes.DLC2_LowFantasy": "浴灰而行"
+    "ToyBox.Search.Category.Etudes.DLC2_LowFantasy": "浴灰而行",
+    "AOE": "范围法术",
+    "Touch": "接触法术",
+    "Spell Targets {0}": "目标进行{0}豁免",
+    "Supports Metamagic": "支持超魔",
+    " ({0} spells)": " ({0} 个法术)"
   }
 }

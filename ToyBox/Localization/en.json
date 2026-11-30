@@ -5927,6 +5927,19 @@
     "ToyBox.Search.Category.Spells.Universalist": "Universalist",
     "ToyBox.Search.Category.Features.<color=orange>IsGroupNone</color>": "<color=orange>No primary group</color>",
     "ToyBox.Search.Category.Features.<color=orange>IsParameterBlueprint</color>": "<color=orange>Blueprint parameter</color>",
-    "ToyBox.Search.Category.Features.<color=orange>IsParameterLearnSpell</color>": "<color=orange>Learnable spell parameter</color>"
+    "ToyBox.Search.Category.Features.<color=orange>IsParameterLearnSpell</color>": "<color=orange>Learnable spell parameter</color>",
+    "AOE": "Area of Effect",
+    "Touch": "Touch",
+    "Spell Targets {0}": "Spell Targets {0}",
+    "Supports Metamagic": "Supports Metamagic",
+    " ({0} spells)": " ({0} spells)",
+    "ToyBox.PatchTool.Operation.InitializeField": "Initialize Field",
+    "ToyBox.PatchTool.Operation.ModifyBlueprintReference": "Modify Blueprint Reference",
+    "ToyBox.PatchTool.Operation.ModifyCollection": "Modify Collection",
+    "ToyBox.PatchTool.Operation.ModifyComplex": "Modify Complex Value",
+    "ToyBox.PatchTool.Operation.ModifyPrimitive": "Modify Primitive Value",
+    "ToyBox.PatchTool.Operation.ModifyUnityReference": "Modify Unity Reference",
+    "ToyBox.PatchTool.Operation.NoOperation": "No Operation",
+    "ToyBox.PatchTool.Operation.NullField": "Clear Field"
   }
 }

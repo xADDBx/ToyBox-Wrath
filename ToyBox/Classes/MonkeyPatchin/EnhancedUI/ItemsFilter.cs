@@ -138,7 +138,9 @@ namespace ToyBox.Inventory {
                 }
 
                 if (Main.Settings.InventorySearchCriteria.HasFlag(InventorySearchCriteria.ItemType)) {
-                    __result |= blueprintItem.ItemType.ToString().IndexOf(SearchContents, StringComparison.OrdinalIgnoreCase) >= 0;
+                    var type = blueprintItem.ItemType.ToString();
+                    __result |= type.IndexOf(SearchContents, StringComparison.OrdinalIgnoreCase) >= 0
+                                || type.localize(type).IndexOf(SearchContents, StringComparison.OrdinalIgnoreCase) >= 0;
                 }
 
                 if (Main.Settings.InventorySearchCriteria.HasFlag(InventorySearchCriteria.ItemSubtype)) {

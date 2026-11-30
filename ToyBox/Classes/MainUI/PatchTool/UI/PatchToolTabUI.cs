@@ -432,7 +432,7 @@ public class PatchToolTabUI {
             });
         } else if (PatchToolUtils.IsListOrArray(type)) {
             if (@object == null) {
-                Label("Null", Width(500));
+                Label("Null".localize(), Width(500));
                 return;
             }
             Type defaultType = null;
@@ -486,7 +486,7 @@ public class PatchToolTabUI {
         } else {
             if (@object == null) {
                 if (!type.IsValueType) {
-                    Label("Null", Width(500));
+                    Label("Null".localize(), Width(500));
                 } else {
                     Label("Null (value)".localize(), Width(500));
                 }
