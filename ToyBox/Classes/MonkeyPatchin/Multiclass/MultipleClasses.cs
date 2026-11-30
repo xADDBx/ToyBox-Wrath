@@ -468,7 +468,7 @@ namespace ToyBox.Multiclass {
                 if (class_selection_text_initial == null) {
                     class_selection_text_initial = chooseClass.GetComponentInChildren<TextMeshProUGUI>().text;
                 }
-                chooseClass.GetComponentInChildren<TextMeshProUGUI>().text = settings.toggleMulticlass ? "Choose Class <size=67%>(Checkbox for multiclass)</size>" : class_selection_text_initial;
+                chooseClass.GetComponentInChildren<TextMeshProUGUI>().text = settings.toggleMulticlass ? "Choose Class <size=67%>(Checkbox for multiclass)</size>".localize() : class_selection_text_initial;
             }
         }
     }

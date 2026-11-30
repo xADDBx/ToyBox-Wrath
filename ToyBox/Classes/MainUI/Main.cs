@@ -319,8 +319,8 @@ namespace ToyBox {
                     userHasHitReturn = e.keyCode == KeyCode.Return;
                     focusedControlName = GUI.GetNameOfFocusedControl();
                     if (_caughtException != null) {
-                        Label("ERROR".Red().Bold() + $": caught exception {_caughtException}");
-                        ActionButton("Reset".Orange().Bold(), () => { ResetGUI(modEntry); }, AutoWidth());
+                        Label("ERROR".localize().Red().Bold() + ": caught exception {0}".FormatLocalized(_caughtException));
+                        ActionButton("Reset".localize().Orange().Bold(), () => { ResetGUI(modEntry); }, AutoWidth());
                         return;
                     }
 #if false

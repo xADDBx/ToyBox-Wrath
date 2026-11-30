@@ -252,7 +252,7 @@ namespace ToyBox.classes.MainUI {
                             }, rarityButtonStyle, AutoWidth());
                             using (VerticalScope()) {
                                 Label((RichText.Cyan("Sandal") + RichText.Green(" has discovered the mythic path of Trickster and can reveal hidden secrets in your items")).localize());
-                                Label(RichText.Green("This applies the Trickster Lore Nature Enchantment Bonus at stage 1/2/3 respectively".localize()));
+                                Label(RichText.Green("These buttons apply the rank 1, 2, and 3 Trickster Knowledge (Arcana) enchantments, respectively.".localize()));
                             }
                         }
                         Div();

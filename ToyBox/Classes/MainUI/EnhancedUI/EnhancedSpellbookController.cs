@@ -81,7 +81,7 @@ namespace ToyBox {
             });
             var mainContainer = transform.Find("MainContainer");
             Mod.Debug($"EnhancedSpellbookController - Awake - {mainContainer}");
-            m_search_bar = new SearchBar(mainContainer, "Enter spell name...");
+            m_search_bar = new SearchBar(mainContainer, "Enter spell name...".localize());
             m_search_bar.GameObject.transform.localScale = new Vector3(0.85f, 0.85f, 1.0f);
             m_search_bar.GameObject.transform.localPosition = new Vector2(-61.0f, 386.0f);
             m_search_bar.DropdownIconObject.SetActive(false);
@@ -101,7 +101,7 @@ namespace ToyBox {
             m_localized_will = LocalizedTexts.Instance.Stats.Entries.FirstOrDefault(i => i.Stat == StatType.SaveWill)?.Text;
 
             List<string> options = Enum.GetValues(typeof(SpellbookFilter)).Cast<SpellbookFilter>().Select(i => i.ToString()).ToList();
-            options[(int)SpellbookFilter.NoFilter] = "No Filter";
+            options[(int)SpellbookFilter.NoFilter] = "No Filter".localize();
             options[(int)SpellbookFilter.TargetsFortitude] = string.Format("Spell Targets {0}", m_localized_fort);
             options[(int)SpellbookFilter.TargetsReflex] = string.Format("Spell Targets {0}", m_localized_reflex);
             options[(int)SpellbookFilter.TargetsWill] = string.Format("Spell Targets {0}", m_localized_will);
@@ -140,7 +140,7 @@ namespace ToyBox {
             GameObject all_spells_button = Instantiate(transform.Find("MainContainer/KnownSpells/Toggle").gameObject, transform.Find("MainContainer/KnownSpells"));
             all_spells_button.name = "ToggleAllSpells";
             all_spells_button.transform.localPosition = new Vector2(501.0f, -405.0f);
-            all_spells_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show All Spell Levels";
+            all_spells_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show All Spell Levels".localize();
             m_all_spells_checkbox = all_spells_button.GetComponent<ToggleWorkaround>();
             m_all_spells_checkbox.onValueChanged.AddListener(delegate {
                 m_deferred_update = true;
@@ -151,7 +151,7 @@ namespace ToyBox {
             GameObject metamagic_button = Instantiate(transform.Find("MainContainer/KnownSpells/Toggle").gameObject, transform.Find("MainContainer/KnownSpells"));
             metamagic_button.name = "ToggleMetamagic";
             metamagic_button.transform.localPosition = new Vector2(501.0f, -480.0f);
-            metamagic_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show Metamagic";
+            metamagic_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show Metamagic".localize();
             m_metamagic_checkbox = metamagic_button.GetComponent<ToggleWorkaround>();
             m_metamagic_checkbox.onValueChanged.AddListener(delegate {
                 m_deferred_update = true;
@@ -163,7 +163,7 @@ namespace ToyBox {
             GameObject possible_spells_button = Instantiate(transform.Find("MainContainer/KnownSpells/Toggle").gameObject, transform.Find("MainContainer/KnownSpells"));
             possible_spells_button.name = "TogglePossibleSpells";
             possible_spells_button.transform.localPosition = new Vector2(501.0f, -443.0f);
-            possible_spells_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show Unlearned Spells";
+            possible_spells_button.transform.Find("Label").GetComponent<TextMeshProUGUI>().text = "Show Unlearned Spells".localize();
             m_possible_spells_checkbox = possible_spells_button.GetComponent<ToggleWorkaround>();
             m_possible_spells_checkbox.onValueChanged.AddListener(delegate {
                 m_deferred_update = true;
@@ -422,7 +422,7 @@ namespace ToyBox {
             List<ItemEntity> learnable_scrolls = GetLearnableScrolls();
             m_learn_scrolls_button.interactable = learnable_scrolls.Count > 0;
             TextMeshProUGUI title_text = m_learn_scrolls_button.transform.Find("MenuTitle").GetComponent<TextMeshProUGUI>();
-            title_text.text = string.Format("Learn {0} scrolls", learnable_scrolls.Count);
+            title_text.text = string.Format("Learn {0} scrolls".localize(), learnable_scrolls.Count);
         }
     }
 }

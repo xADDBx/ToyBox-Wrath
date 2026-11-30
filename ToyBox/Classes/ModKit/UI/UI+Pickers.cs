@@ -228,6 +228,11 @@ namespace ModKit {
             return items[selectedIndex];
         }
 
+        // A category keeps its original key when its visible caption is translated.
+        private static bool MatchesPickerSearch<T>(T item, Func<T, string?> titler, string query) where T : class =>
+            string.IsNullOrEmpty(query) || item?.ToString()?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            titler(item)?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+
         // GridPicker
 
         public static bool GridPicker<T>(
@@ -253,8 +258,8 @@ namespace ModKit {
                     () => { },
                     xCols == 1 ? options : new GUILayoutOption[] { Width(300) });
                 if (searchText?.Length > 0) {
-                    var searchStr = searchText.ToLower();
-                    items = items.Where(i => titler(i).ToLower().Contains(searchStr)).ToList();
+                    var query = searchText;
+                    items = items.Where(i => MatchesPickerSearch(i, titler, query)).ToList();
                 }
             }
             var selectedItemIndex = items.IndexOf(selected);

@@ -232,7 +232,7 @@ namespace ToyBox.Inventory {
                 }
                 foreach (ItemsFilter.FilterType filterType in Enum.GetValues(typeof(ExpandedFilterType))) {
                     var entry = EnhancedInventory.FilterCategoryMap.Values.FirstOrDefault(e => e.index == (int)filterType);
-                    if (entry.title.Matches(searchRequest)) {
+                    if (entry.titleKey is { } key && key.localize(key).Matches(searchRequest)) {
                         __result = ItemsFilter.ShouldShowItem(item, filterType);
                         return false;
                     }

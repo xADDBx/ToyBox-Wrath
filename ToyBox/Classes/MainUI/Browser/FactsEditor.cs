@@ -205,7 +205,7 @@ namespace ToyBox {
                                 using (VerticalScope(125)) {
                                     using (HorizontalScope(125)) {
                                         if (ch != null) {
-                                            Label("sel lvl", 50.width());
+                                            Label("sel lvl".localize(), 50.width());
                                             if (ValueAdjuster(ref level, 1, 0, 40, false)) {
                                                 ch.RemoveFeatureSelection(featureSelection,
                                                     selectionEntry.data,

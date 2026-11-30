@@ -3,6 +3,9 @@ using System;
 using UnityEngine;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
+using Kingmaker.Blueprints.Items.Ecnchantments;
+using Kingmaker.Blueprints.Quests;
+using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI;
 using Kingmaker.UI.Common;
@@ -132,20 +135,21 @@ namespace ToyBox {
                 // avoid exceptions on known broken items
                 var guid = bp.AssetGuid;
                 if (guid == "b60252a8ae028ba498340199f48ead67" || guid == "fb379e61500421143b52c739823b4082") return null;
-                var associatedBlueprint = bp as IUIDataProvider;
-                return associatedBlueprint?.Description?.StripHTML();
-                // Why did BoT do this instead of the above which is what MechanicsContext.SelectUIData() does for description
-#if false
-                var description = associatedBlueprint.Description;
-                UnitReference mainChar = Game.Instance.Player.MainCharacter;
-                if (mainChar == null) { return ""; }
-                MechanicsContext context = new MechanicsContext((UnitEntityData)null, mainChar.Value.Descriptor, bp, (MechanicsContext)null, (TargetWrapper)null);
-                return context?.SelectUIData(UIDataType.Description)?.Description ?? "";
-#endif
+                var text = bp switch {
+                    BlueprintItemEnchantment enchantment => BlueprintExtensions.GetEnchantmentText(enchantment, description: true),
+                    BlueprintGlobalMapPoint point => point.GetDescription(fake: false),
+                    BlueprintQuest quest => quest.Description?.ToString(),
+                    BlueprintQuestObjective objective => objective.Description?.ToString(),
+                    IUIDataProvider provider => provider.Description,
+                    _ => null
+                };
+                if (BlueprintExtensions.HasUsableGameText(text)) return text.StripHTML();
+                var fallback = BlueprintExtensions.GetSupplementalBlueprintText(bp, description: true);
+                return fallback?.StripHTML() ?? (text == null ? null : "");
             } catch (Exception e) {
                 Console.Write($"{e}");
 #if DEBUG
-                return "ERROR".Red().Bold() + $": caught exception {e}";
+                return "ERROR".localize().Red().Bold() + ": caught exception {0}".FormatLocalized(e);
 #else
                 return "";
 #endif

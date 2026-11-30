@@ -10,6 +10,7 @@ using ModKit.Utility;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using ToyBox.classes.Infrastructure;
 using UnityEngine;
 using static ModKit.UI;
@@ -20,6 +21,15 @@ namespace ToyBox {
     public partial class PartyEditor {
         public static Dictionary<UnitEntityData, Browser<BlueprintSpellbook, Spellbook>> SpellbookBrowserDict = new();
         public static Dictionary<UnitEntityData, Browser<BlueprintAbility, AbilityData>> SpellBrowserDict = new();
+
+        private sealed class SpellbookBrowserState {
+            internal Spellbook[] Owned = Array.Empty<Spellbook>();
+            internal bool ShowAllForced;
+            internal bool ShowAllBeforeForce;
+        }
+
+        private static readonly ConditionalWeakTable<Browser<BlueprintSpellbook, Spellbook>, SpellbookBrowserState> SpellbookBrowserStates = new();
+
         public static List<Action> OnSpellsGUI(UnitEntityData ch, List<Spellbook> spellbooks) {
             List<Action> todo = new();
             Space(20);
@@ -76,7 +86,8 @@ namespace ToyBox {
                             0,
                             (lvl) => {
                                 if (lvl < spellbook.Blueprint.MaxSpellLevel + 1) {
-                                    var levelText = spellbook.Blueprint?.SpellsPerDay?.GetCount(casterLevel, lvl) != null ? ModKit.RichText.Bold($"L{lvl}") : ModKit.RichText.Grey($"L{lvl}");
+                                    var levelCaption = "L{0}".FormatLocalized(lvl);
+                                    var levelText = spellbook.Blueprint?.SpellsPerDay?.GetCount(casterLevel, lvl) != null ? ModKit.RichText.Bold(levelCaption) : ModKit.RichText.Grey(levelCaption);
                                     var knownCount = spellbook.GetKnownSpells(lvl).Count;
                                     var countText = knownCount > 0 ? ModKit.RichText.White($" ({knownCount})") : "";
                                     return levelText + countText;
@@ -92,10 +103,10 @@ namespace ToyBox {
                         }
                         Space(20);
                         if (casterLevel > 0) {
-                            ActionButton("-1 CL", () => CasterHelpers.LowerCasterLevel(spellbook), AutoWidth());
+                            ActionButton("-1 CL".localize(), () => CasterHelpers.LowerCasterLevel(spellbook), AutoWidth());
                         }
                         if (casterLevel < 80) {
-                            ActionButton("+1 CL", () => CasterHelpers.AddCasterLevel(spellbook), AutoWidth());
+                            ActionButton("+1 CL".localize(), () => CasterHelpers.AddCasterLevel(spellbook), AutoWidth());
                         }
                         // removes opposition schools; these are not cleared when removing facts; to add new opposition schools, simply add the corresponding fact again
                         if (spellbook.OppositionSchools.Any()) {
@@ -198,16 +209,31 @@ namespace ToyBox {
             }
             return todo;
         }
-        private static void SpellBookBrowserOnGUI(UnitEntityData ch, IEnumerable<Spellbook> spellbooks, List<Action> todo, bool forceShowAll = false) {
+        private static Browser<BlueprintSpellbook, Spellbook> GetSpellbookBrowser(UnitEntityData ch, List<Spellbook> spellbooks, bool forceShowAll) {
             var spellbookBrowser = SpellbookBrowserDict.GetValueOrDefault(ch, null);
             if (spellbookBrowser == null) {
                 spellbookBrowser = new Browser<BlueprintSpellbook, Spellbook>(Mod.ModKitSettings.searchAsYouType);
                 SpellbookBrowserDict[ch] = spellbookBrowser;
             }
-            if (forceShowAll) {
-                spellbookBrowser.ShowAll = true;
-                spellbookBrowser.needsReloadData = true;
+
+            var state = SpellbookBrowserStates.GetValue(spellbookBrowser, _ => new SpellbookBrowserState());
+            bool modeChanged = state.ShowAllForced != forceShowAll;
+            if (modeChanged) {
+                if (forceShowAll) state.ShowAllBeforeForce = spellbookBrowser.ShowAll;
+                spellbookBrowser.ShowAll = forceShowAll || state.ShowAllBeforeForce;
+                spellbookBrowser.DisplayShowAllGUI = !forceShowAll;
+                spellbookBrowser.startedLoadingAvailable = spellbookBrowser.ShowAll;
+                state.ShowAllForced = forceShowAll;
             }
+            if (modeChanged || !state.Owned.SequenceEqual(spellbooks)) {
+                state.Owned = spellbooks.ToArray();
+                spellbookBrowser.ResetSearch();
+            }
+            return spellbookBrowser;
+        }
+
+        private static void SpellBookBrowserOnGUI(UnitEntityData ch, List<Spellbook> spellbooks, List<Action> todo, bool forceShowAll = false) {
+            var spellbookBrowser = GetSpellbookBrowser(ch, spellbooks, forceShowAll);
             spellbookBrowser.OnGUI(
                 spellbooks,
                 BlueprintLoader.Shared.GetBlueprintsOfType<BlueprintSpellbook>,
