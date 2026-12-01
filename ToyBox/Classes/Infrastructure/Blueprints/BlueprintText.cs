@@ -13,6 +13,8 @@ using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.Blueprints.Quests;
 using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.Localization;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UI;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using ModKit;
@@ -28,9 +30,9 @@ namespace ToyBox {
         private static readonly BlueprintGuid ReforgedGreatsword = BlueprintGuid.Parse("fb379e61500421143b52c739823b4082");
         internal static readonly Func<string, string> CyanTitle = name => name.Cyan().Bold();
         internal static readonly Func<string, string> OrangeTitle = name => name.Orange().Bold();
-        private static bool CanCacheText => GameText.CurrentPack != null;
+        private static bool CanCacheText => GameText.CurrentPack != null && ModKit.LocalizationManager.isEnabled;
         private static ConcurrentDictionary<SimpleBlueprint, BlueprintName> names = new();
-        private static ConcurrentDictionary<SimpleBlueprint, (string Source, string Value, bool Stable)> descriptions = new();
+        private static ConcurrentDictionary<(SimpleBlueprint blueprint, bool flavor), (string Source, string Value, bool Stable)> descriptions = new();
 
         public static void ClearNameCaches() => names = new();
 
@@ -60,6 +62,11 @@ namespace ToyBox {
                 Stable = stable;
                 var plain = VisibleGameText(source);
                 HasDisplay = IsUsableVisibleText(plain);
+                if (!HasDisplay && GetSupplementalBlueprintText(bp, "Name") is string supplement) {
+                    source = supplement;
+                    plain = VisibleGameText(source);
+                    HasDisplay = true;
+                }
                 Display = HasDisplay ? source : bp.name ?? "";
                 Plain = HasDisplay ? plain : VisibleGameText(Display);
             }
@@ -99,6 +106,23 @@ namespace ToyBox {
         public static string GetSortKey(SimpleBlueprint blueprint) => blueprint == null ? "" : GetName(blueprint).Sort(blueprint);
         public static string GetSearchKey(SimpleBlueprint blueprint, bool forceDisplayInternalName = false) => blueprint == null ? "" :
             GetName(blueprint).Search(blueprint, forceDisplayInternalName || Settings.showDisplayAndInternalNames || blueprint is BlueprintSpellbook);
+
+        private static string? GetSupplementalBlueprintText(SimpleBlueprint bp, string field) {
+            if (!CanCacheText) return null;
+            var scope = bp switch {
+                BlueprintItemEnchantment => "Enchantment",
+                BlueprintAbilityResource => "Resource",
+                BlueprintRace => field == "Name" ? "Race" : null,
+                BlueprintBuff => "Buff",
+                BlueprintFeature => "Feature",
+                BlueprintAbility or BlueprintActivatableAbility => "Ability",
+                BlueprintItem => "Item",
+                _ => null
+            };
+            return scope == null ? null : ModKit.LocalizationManager.GetBlueprintTranslation(
+                $"ToyBox.{scope}.{field}.{bp.AssetGuid}", HasUsableGameText);
+        }
+        internal static string? GetItemFlavorText(this BlueprintItem item) => GetDetailText(item, flavor: true);
 
         private static BlueprintName GetName(SimpleBlueprint bp) {
             var cache = names;
@@ -190,17 +214,26 @@ namespace ToyBox {
             return text ?? "";
         }
 
-        internal static string GetBlueprintDescription(SimpleBlueprint bp) {
+        internal static string GetBlueprintDescription(SimpleBlueprint bp) => GetDetailText(bp, flavor: false);
+
+        // Both fields return plain text. Some callers display or search only the description.
+        private static string GetDetailText(SimpleBlueprint bp, bool flavor) {
             if (bp == null) return "";
             var cache = descriptions;
             var ready = CanCacheText;
-            bool hasPrevious = cache.TryGetValue(bp, out var previous);
+            var key = (bp, flavor);
+            bool hasPrevious = cache.TryGetValue(key, out var previous);
             if (ready && hasPrevious && previous.Stable) return previous.Value;
             // These two original items throw from their native description getters.
-            if (bp.AssetGuid == BrokenGreatsword || bp.AssetGuid == ReforgedGreatsword) return null;
+            if (!flavor && (bp.AssetGuid == BrokenGreatsword || bp.AssetGuid == ReforgedGreatsword)) return null;
             bool stable = true;
             string source;
             switch (bp) {
+                case BlueprintItem item when flavor:
+                    // Keep the game's current flavor value; an unchanged value reuses the validated fallback or miss.
+                    source = item.FlavorText;
+                    stable = false;
+                    break;
                 case BlueprintItemEnchantment enchantment: source = ReadEnchantment(enchantment, true, out stable); break;
                 case BlueprintGlobalMapPoint point:
                     source = point.GetDescription(fake: false);
@@ -216,8 +249,9 @@ namespace ToyBox {
             }
             if (ready && hasPrevious && previous.Source == source && previous.Stable == stable) return previous.Value;
             var visible = VisibleGameText(source);
-            var value = IsUsableVisibleText(visible) ? visible : source == null ? null : "";
-            if (ready) cache[bp] = (source, value, stable);
+            var value = IsUsableVisibleText(visible) ? visible :
+                VisibleGameText(GetSupplementalBlueprintText(bp, flavor ? "FlavorText" : "Description")) ?? (source == null ? null : "");
+            if (ready) cache[key] = (source, value, stable);
             return value;
         }
     }

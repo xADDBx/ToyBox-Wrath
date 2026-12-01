@@ -43,10 +43,9 @@ public class BlueprintPickerGUI {
                             if ((bps?.Count() ?? 0) > 0) {
                                 browser.OnGUI(bps, () => bps, bp => bp, bp => BlueprintExtensions.GetSearchKey(bp, true), bp => [BlueprintExtensions.GetSortKey(bp)], null,
                                     (bp, maybeBp) => {
-                                        string description = "";
-                                        if (bp is BlueprintItem itemBlueprint && itemBlueprint.FlavorText?.Length > 0)
-                                            description = $"{itemBlueprint.FlavorText.StripHTML().Color(RGBA.notable)}\n{description}";
-                                        else description = bp.GetDescription() ?? "";
+                                        var description = bp.GetDescription() ?? "";
+                                        if (bp is BlueprintItem itemBlueprint && itemBlueprint.GetItemFlavorText() is { Length: > 0 } flavorText)
+                                            description = $"{flavorText.Color(RGBA.notable)}\n{description}";
                                         using (HorizontalScope()) {
                                             string title = BlueprintExtensions.GetTitle(bp, BlueprintExtensions.CyanTitle);
                                             Space(10);

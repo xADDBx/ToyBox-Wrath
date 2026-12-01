@@ -177,8 +177,8 @@ namespace ToyBox {
             var key = GetSearchKey(bp, true);
             if (!Settings.searchDescriptions) return key;
             var description = bp.GetDescription();
-            var flavor = (bp as BlueprintItem)?.FlavorText;
-            return HasUsableGameText(flavor) ? $"{key} {description} {flavor.StripHTML()}" : $"{key} {description}";
+            var flavor = (bp as BlueprintItem)?.GetItemFlavorText();
+            return !string.IsNullOrEmpty(flavor) ? $"{key} {description} {flavor}" : $"{key} {description}";
         }
 
         public static IEnumerable<SimpleBlueprint> blueprints = null;
@@ -329,11 +329,8 @@ namespace ToyBox {
                         (bp, maybeBP) => {
                             if (remainingWidth == 0) remainingWidth = ummWidth;
                             var description = bp.GetDescription().MarkedSubstring(Settings.searchText);
-                            if (bp is BlueprintItem itemBlueprint) {
-                                var flavorText = itemBlueprint.FlavorText;
-                                if (HasUsableGameText(flavorText))
-                                    description = $"{flavorText.StripHTML().Color(RGBA.notable).MarkedSubstring(Settings.searchText)}\n{description}";
-                            }
+                            if (bp is BlueprintItem itemBlueprint && itemBlueprint.GetItemFlavorText() is { Length: > 0 } flavorText)
+                                description = $"{flavorText.Color(RGBA.notable).MarkedSubstring(Settings.searchText)}\n{description}";
                             float titleWidth = 0;
                             var remWidth = remainingWidth;
                             using (HorizontalScope()) {

@@ -103,6 +103,15 @@ namespace ModKit {
             return fallback ?? key;
         }
 
+        // English registers the supported fields. A locale-only key must not create a new blueprint fallback.
+        internal static string GetBlueprintTranslation(string key, Func<string, bool> usable) {
+            var catalog = _catalog;
+            if (catalog == null || !catalog.English.TryGetValue(key, out var english) || english == key || !usable(english)) return null;
+            if (catalog.Selected != catalog.English && catalog.Selected.TryGetValue(key, out var selected) &&
+                selected != key && usable(selected)) return selected;
+            return english;
+        }
+
         internal static string FormatLocalized(this string source, params object[] values) {
             var catalog = _catalog;
             if (catalog != null) {

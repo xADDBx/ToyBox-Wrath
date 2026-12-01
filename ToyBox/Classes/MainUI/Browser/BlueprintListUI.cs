@@ -72,8 +72,8 @@ namespace ToyBox {
             foreach (var blueprint in simpleBlueprints) {
                 var currentCount = count++;
                 var description = blueprint.GetDescription().MarkedSubstring(Settings.searchText);
-                if (blueprint is BlueprintItem itemBlueprint && itemBlueprint.FlavorText?.Length > 0)
-                    description = $"{itemBlueprint.FlavorText.StripHTML().Color(RGBA.notable).MarkedSubstring(Settings.searchText)}\n{description}";
+                if (blueprint is BlueprintItem itemBlueprint && itemBlueprint.GetItemFlavorText() is { Length: > 0 } flavor)
+                    description = $"{flavor.Color(RGBA.notable).MarkedSubstring(Settings.searchText)}\n{description}";
                 float titleWidth = 0;
                 var remWidth = remainingWidth - indent;
                 using (HorizontalScope()) {
