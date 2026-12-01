@@ -41,9 +41,8 @@ public class BlueprintPickerGUI {
                         DisclosureToggle("Show Browser (starts loading all blueprints of the selected type)".localize(), ref showBrowser);
                         if (showBrowser) {
                             if ((bps?.Count() ?? 0) > 0) {
-                                browser.OnGUI(bps, () => bps, bp => bp, bp => BlueprintExtensions.GetSearchKey(bp), bp => [BlueprintExtensions.GetSortKey(bp)], null,
+                                browser.OnGUI(bps, () => bps, bp => bp, bp => BlueprintExtensions.GetSearchKey(bp, true), bp => [BlueprintExtensions.GetSortKey(bp)], null,
                                     (bp, maybeBp) => {
-                                        BlueprintExtensions.GetTitle(bp);
                                         string description = "";
                                         Func<string, string> titleFormatter = (t) => RichText.Bold(RichText.Orange(t));
                                         if (bp is BlueprintItem itemBlueprint && itemBlueprint.FlavorText?.Length > 0)

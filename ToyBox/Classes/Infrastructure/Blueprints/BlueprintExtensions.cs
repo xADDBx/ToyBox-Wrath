@@ -7,6 +7,9 @@ using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.Items;
 using Kingmaker.Blueprints.Items.Ecnchantments;
+using Kingmaker.Blueprints.Items.Armors;
+using Kingmaker.Blueprints.Quests;
+using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI;
@@ -15,6 +18,7 @@ using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.Utility;
 using ModKit;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -29,7 +33,10 @@ namespace ToyBox {
 
         private static ConditionalWeakTable<object, List<string>> _cachedCollationNames = new() { };
         private static readonly HashSet<BlueprintGuid> BadList = new();
-        public static void ResetCollationCache() => _cachedCollationNames = new ConditionalWeakTable<object, List<string>> { };
+        public static void ResetCollationCache() {
+            _cachedCollationNames = new();
+            _enchantmentText = new();
+        }
         private static void AddOrUpdateCachedNames(SimpleBlueprint bp, List<string> names) {
             names = names.Distinct().ToList();
             if (_cachedCollationNames.TryGetValue(bp, out _)) {
@@ -40,153 +47,84 @@ namespace ToyBox {
             //Mod.Log($"adding: {bp.NameSafe()} - {names.Count} - {String.Join(", ", names)}");
         }
 
-        public static string GetDisplayName(this SimpleBlueprint bp) => bp switch {
-            BlueprintAbilityResource abilityResource => abilityResource.Name,
-            BlueprintArchetype archetype => archetype.Name,
-            BlueprintCharacterClass charClass => charClass.Name,
-            BlueprintItem item => item.Name,
-            BlueprintItemEnchantment enchant => enchant.Name,
-            BlueprintUnitFact fact => fact.NameSafe(),
-            SimpleBlueprint blueprint => blueprint.name,
-            _ => "n/a"
-        };
+        // Strip styling only. Angle brackets can also be literal text or a diagnostic such as <null>.
+        private static readonly System.Text.RegularExpressions.Regex NameMarkup = new(
+            @"</?(?:b|i|u|s|color|size|material|font|mark|link|align|style|sup|sub|alpha|cspace|mspace|nobr|voffset|smallcaps|uppercase|lowercase|allcaps)(?=[\s=/>])[^<>]*>|<#[a-fA-F0-9]{3,8}>",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        private static readonly System.Text.RegularExpressions.Regex NameBreak = new(
+            @"<br\s*/?>", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        internal static string VisibleGameText(string text) {
+            if (text == null || text.IndexOf('<') < 0) return text;
+            return NameMarkup.Replace(NameBreak.Replace(text, " "), "");
+        }
+
+        internal static bool HasUsableGameText(string? text) {
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            var value = VisibleGameText(text).Trim();
+            if (value.Length == 0) return false;
+            return value != "<null>" && !value.StartsWith("[unknown key:", StringComparison.Ordinal);
+        }
+
+        public static string GetDisplayName(this SimpleBlueprint bp) {
+            if (bp == null) return "n/a";
+            try {
+                if (bp is BlueprintItemEnchantment enchantment) {
+                    var name = GetEnchantmentText(enchantment, description: false);
+                    return name.Length > 0 ? name : bp.name ?? "";
+                }
+                if (bp is IUIDataProvider provider) {
+                    var name = provider.Name;
+                    if (HasUsableGameText(name)) return name;
+                }
+                var native = bp switch {
+                    BlueprintArmorType armor => armor.DefaultName?.ToString(),
+                    BlueprintUnit unit when unit.LocalizedName != null => unit.CharacterName,
+                    BlueprintAreaEnterPoint entry => entry.Tooltip(0)?.ToString(),
+                    BlueprintArea area => area.AreaName?.ToString(),
+                    BlueprintGlobalMapPoint point => point.GetName(fake: false),
+                    BlueprintQuest quest => quest.Title?.ToString(),
+                    BlueprintQuestObjective objective => objective.Title?.ToString(),
+                    _ => null
+                };
+                if (bp is BlueprintArea localArea && !HasUsableGameText(native))
+                    native = localArea.AreaLocalName?.ToString();
+                if (HasUsableGameText(native)) return native;
+            } catch (Exception ex) {
+                Mod.Debug($"Error while getting name for {bp.name}: {ex}");
+            }
+            return bp.name ?? "";
+        }
+
         public static string GetDisplayName(this BlueprintSpellbook bp) {
             var name = bp.DisplayName;
-            if (string.IsNullOrEmpty(name)) name = bp.name.Replace("Spellbook", "");
-            return name;
+            return HasUsableGameText(name) ? name : bp.name.Replace("Spellbook", "");
         }
         public static string GetTitle(SimpleBlueprint blueprint, Func<string, string> formatter = null) {
-            if (formatter == null) formatter = s => s;
-            if (blueprint is IUIDataProvider uiDataProvider) {
-                string name;
-                bool isEmpty = true;
-                try {
-                    isEmpty = string.IsNullOrEmpty(uiDataProvider.Name);
-                } catch (Exception ex) {
-                    Mod.Debug($"Error while getting name for {uiDataProvider}: {ex}");
-                }
-                if (isEmpty) {
-                    name = blueprint.name;
-                } else {
-                    if (blueprint is BlueprintSpellbook spellbook)
-                        return $"{spellbook.Name} - {spellbook.name}";
-                    name = formatter(uiDataProvider.Name);
-                    if (name == "<null>" || name.StartsWith("[unknown key: ")) {
-                        name = formatter(blueprint.name);
-                    } else if (Settings.showDisplayAndInternalNames) {
-                        name += $" : {blueprint.name.Color(RGBA.darkgrey)}";
-                    }
-                }
-                return name;
-            } else if (blueprint is BlueprintItemEnchantment enchantment) {
-                string name;
-                var isEmpty = string.IsNullOrEmpty(enchantment.Name);
-                if (isEmpty) {
-                    name = formatter(blueprint.name);
-                } else {
-                    name = formatter(enchantment.Name);
-                    if (name == "<null>" || name.StartsWith("[unknown key: ")) {
-                        name = formatter(blueprint.name);
-                    } else if (Settings.showDisplayAndInternalNames) {
-                        name += $" : {blueprint.name.Color(RGBA.darkgrey)}";
-                    }
-                }
-                return name;
-            }
-            return formatter(blueprint.name);
+            var name = blueprint.GetDisplayName();
+            if (blueprint is BlueprintSpellbook && name != blueprint.name) return $"{name} - {blueprint.name}";
+            var title = formatter == null ? name : formatter(name);
+            if (Settings.showDisplayAndInternalNames && blueprint != null && name != blueprint.name)
+                title += $" : {blueprint.name.Color(RGBA.darkgrey)}";
+            return title;
         }
         public static string GetSearchKey(SimpleBlueprint blueprint, bool forceDisplayInternalName = false) {
-            try {
-                if (blueprint is IUIDataProvider uiDataProvider) {
-                    string name;
-                    bool isEmpty = true;
-                    try {
-                        isEmpty = string.IsNullOrEmpty(uiDataProvider.Name);
-                    } catch (Exception ex) {
-                        Mod.Debug($"Error while getting name for {uiDataProvider}: {ex}");
-                    }
-                    if (isEmpty) {
-                        name = blueprint.name;
-                    } else {
-                        if (uiDataProvider is BlueprintSpellbook spellbook)
-                            return $"{spellbook.Name} {spellbook.name} {spellbook.AssetGuid}";
-                        name = uiDataProvider.Name;
-                        if (name == "<null>" || name.StartsWith("[unknown key: ")) {
-                            name = blueprint.name;
-                        } else if (Settings.showDisplayAndInternalNames || forceDisplayInternalName) {
-                            name += $" : {blueprint.name}";
-                        }
-                    }
-                    return name.StripHTML() + $" {blueprint.AssetGuid}";
-                } else if (blueprint is BlueprintItemEnchantment enchantment) {
-                    string name;
-                    var isEmpty = string.IsNullOrEmpty(enchantment.Name);
-                    if (isEmpty) {
-                        name = blueprint.name;
-                    } else {
-                        name = enchantment.Name;
-                        if (name == "<null>" || name.StartsWith("[unknown key: ")) {
-                            name = blueprint.name;
-                        } else if (Settings.showDisplayAndInternalNames) {
-                            name += $" : {blueprint.name}";
-                        }
-                    }
-                    return name.StripHTML() + $" {blueprint.AssetGuid}";
-                }
-                return blueprint.name.StripHTML() + $" {blueprint.AssetGuid}";
-            } catch (Exception ex) {
-                Mod.Debug(ex.ToString());
-                Mod.Debug($"-------{blueprint}-----{blueprint.AssetGuid}");
-                return "";
-            }
+            if (blueprint == null) return "";
+            var name = VisibleGameText(blueprint.GetDisplayName());
+            if (name != blueprint.name && (forceDisplayInternalName || Settings.showDisplayAndInternalNames || blueprint is BlueprintSpellbook))
+                name += $" {blueprint.name}";
+            return $"{name} {blueprint.AssetGuid}";
         }
         public static string GetSortKey(SimpleBlueprint blueprint) {
-            try {
-                if (blueprint is IUIDataProvider uiDataProvider) {
-                    string name;
-                    bool isEmpty = true;
-                    try {
-                        isEmpty = string.IsNullOrEmpty(uiDataProvider.Name);
-                    } catch (Exception ex) {
-                        Mod.Debug($"Error while getting name for {uiDataProvider}: {ex}");
-                    }
-                    if (isEmpty) {
-                        name = blueprint.name;
-                    } else {
-                        if (blueprint is BlueprintSpellbook spellbook)
-                            return $"{spellbook.Name} - {spellbook.name}";
-                        name = uiDataProvider.Name;
-                        if (name == "<null>" || name.StartsWith("[unknown key: ")) {
-                            name = blueprint.name;
-                        } else if (Settings.showDisplayAndInternalNames) {
-                            name += blueprint.name;
-                        }
-                    }
-                    return name;
-                } else if (blueprint is BlueprintItemEnchantment enchantment) {
-                    string name;
-                    var isEmpty = string.IsNullOrEmpty(enchantment.Name);
-                    if (isEmpty) {
-                        name = blueprint.name;
-                    } else {
-                        name = enchantment.Name;
-                        if (name == "<null>" || name.StartsWith("[unknown key: ")) {
-                            name = blueprint.name;
-                        } else if (Settings.showDisplayAndInternalNames) {
-                            name += blueprint.name;
-                        }
-                    }
-                    return name;
-                }
-                return blueprint.name;
-            } catch (Exception ex) {
-                Mod.Debug(ex.ToString());
-                Mod.Debug($"-------{blueprint}-----{blueprint.AssetGuid}");
-                return "";
-            }
+            if (blueprint == null) return "";
+            var name = VisibleGameText(blueprint.GetDisplayName());
+            if (name == blueprint.name) return name;
+            if (blueprint is BlueprintSpellbook) return $"{name} - {blueprint.name}";
+            return Settings.showDisplayAndInternalNames ? name + blueprint.name : name;
         }
         private static Dictionary<Type, List<(Func<SimpleBlueprint, bool>, string)>> PropertyAccessors = new();
-        private static Dictionary<Type, string> TypeNamesCache = new();
+        private static readonly ConcurrentDictionary<Type, string> TypeNamesCache = new();
+        internal static string GetCollationTypeName(this SimpleBlueprint bp) =>
+            TypeNamesCache.GetOrAdd(bp.GetType(), type => type.Name.Replace("Blueprint", ""));
         public static void CacheTypeProperties(Type type) {
             var accessors = new List<(Func<SimpleBlueprint, bool>, string)>();
             foreach(var prop in type.GetProperties(AccessTools.allDeclared).Where(p => p.Name.StartsWith("Is") && p.PropertyType == typeof(bool))) {
@@ -231,15 +169,7 @@ namespace ToyBox {
             _cachedCollationNames.TryGetValue(bp, out var names);
             if (names == null) {
                 var namesSet = new HashSet<string>();
-                string typeName;
-                var type = bp.GetType();
-                if (!TypeNamesCache.TryGetValue(type, out typeName)) {
-                    typeName = type.Name;
-                    typeName = typeName.Replace("Blueprint", "");
-
-                    TypeNamesCache[type] = typeName;
-                }
-                namesSet.Add(typeName);
+                namesSet.Add(bp.GetCollationTypeName());
 
                 foreach (var attribute in bp.Attributes()) {
                     namesSet.Add(attribute.Orange());
@@ -283,7 +213,7 @@ namespace ToyBox {
         }
         public static List<string> CollationNames(this BlueprintArea bp, params string[] extras) {
             var names = DefaultCollationNames(bp, extras);
-            var typeName = bp.GetType().Name.Replace("Blueprint", "");
+            var typeName = bp.GetCollationTypeName();
             if (typeName == "Area") names.Add($"Area CR{bp.CR}");
             AddOrUpdateCachedNames(bp, names);
             return names;

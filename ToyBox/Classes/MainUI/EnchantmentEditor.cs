@@ -275,7 +275,7 @@ namespace ToyBox.classes.MainUI {
                         if (index++ > 0) Div();
                         var enchant = entry.Key;
                         var enchantBP = enchant.Blueprint;
-                        var name = enchantBP.name;
+                        var name = enchantBP.GetDisplayName();
                         if (name != null && name.Length > 0) {
                             name = name.DarkModeRarity(enchantBP.Rarity());
                             using (HorizontalScope()) {
@@ -286,10 +286,10 @@ namespace ToyBox.classes.MainUI {
                                 Label(entry.Value ? RichText.Yellow("Custom".localize()) : RichText.Orange("Perm".localize()), Width(100));
                                 Space(25);
                                 ActionButton("Remove".localize(), () => RemoveEnchantment(item, enchant), AutoWidth());
-                                var description = enchantBP.Description;
-                                if (description != null) {
+                                var description = enchantBP.GetDescription();
+                                if (!string.IsNullOrEmpty(description)) {
                                     Space(25);
-                                    Label(RichText.Green(description.StripHTML()));
+                                    Label(RichText.Green(description));
                                 }
                             }
                         }
@@ -305,8 +305,8 @@ namespace ToyBox.classes.MainUI {
                 Space(-50);
                 using (VerticalScope()) {
                     EnchantmentBrowser.OnGUI(enchantments, null, e => e,
-                        (BlueprintItemEnchantment blueprint) => $"{BlueprintExtensions.GetTitle(blueprint)} {blueprint.AssetGuid} {blueprint.GetType()}" + (Settings.searchDescriptions ? blueprint.Description.ToString() : ""),
-                        (BlueprintItemEnchantment blueprint) => new IComparable[] { blueprint.Rating(), BlueprintExtensions.GetTitle(blueprint) },
+                        (BlueprintItemEnchantment blueprint) => $"{BlueprintExtensions.GetSearchKey(blueprint, true)} {blueprint.GetType()}" + (Settings.searchDescriptions ? " " + blueprint.GetDescription() : ""),
+                        (BlueprintItemEnchantment blueprint) => new IComparable[] { blueprint.Rating(), BlueprintExtensions.GetSortKey(blueprint) },
                         () => {
                             // Search Field and modifiers
                             using (VerticalScope()) {
@@ -385,11 +385,11 @@ namespace ToyBox.classes.MainUI {
                                 Space(15);
                                 Label(RichText.Yellow($"{enchant.Rating()}"), 75.width()); // ⊙
                                 Space(10);
-                                var description = RichText.Green(enchant.Description.StripHTML());
+                                var description = RichText.Green(enchant.GetDescription());
                                 if (enchant.Comment?.Length > 0) description = RichText.Orange(enchant.Comment) + " " + description;
                                 if (enchant.Prefix?.Length > 0) description = RichText.Yellow(enchant.Prefix) + " " + description;
                                 if (enchant.Suffix?.Length > 0) description = RichText.Yellow(enchant.Suffix) + " " + description;
-                                Label(RichText.Cyan(enchant.CollationNames().First().Replace("Enchantment", "")), Width(150));
+                                Label(RichText.Cyan(enchant.GetCollationTypeName().Replace("Enchantment", "")), Width(150));
                                 using (VerticalScope()) {
                                     if (Settings.showAssetIDs) ClipboardLabel(enchant.AssetGuid.ToString(), AutoWidth());
                                     using (HorizontalScope()) {

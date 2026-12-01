@@ -275,7 +275,7 @@ namespace ToyBox {
                                                  150.width());
                                 15.space();
                             }
-                            Label(RichText.Green(f.GetDescription().StripHTML().MarkedSubstring(FeatureSelectionBrowser.SearchText)));
+                            Label(RichText.Green((f.GetDescription() ?? "").MarkedSubstring(FeatureSelectionBrowser.SearchText)));
                         },
                         null,
                         100);
@@ -316,7 +316,7 @@ namespace ToyBox {
                                       }, 150.width());
                                   15.space();
                               }
-                              Label((string)(def.Param?.Blueprint?.GetDescription().StripHTML().MarkedSubstring(ParameterizedFeatureBrowser.SearchText).Green()));
+                              Label((string)(def.Param?.Blueprint?.GetDescription()?.MarkedSubstring(ParameterizedFeatureBrowser.SearchText).Green()));
                           }), null, 100);
                     }));
                     break;

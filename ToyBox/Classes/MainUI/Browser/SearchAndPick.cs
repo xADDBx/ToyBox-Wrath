@@ -272,7 +272,7 @@ namespace ToyBox {
                             }
                         }
                     }
-                    SearchAndPickBrowser.OnGUI(bps, () => bps, bp => bp, bp => GetSearchKey(bp) + (Settings.searchDescriptions ? bp.GetDescription() : ""), bp => new[] { GetSortKey(bp) },
+                    SearchAndPickBrowser.OnGUI(bps, () => bps, bp => bp, bp => GetSearchKey(bp, true) + (Settings.searchDescriptions ? " " + bp.GetDescription() : ""), bp => new[] { GetSortKey(bp) },
                         () => {
                             using (VerticalScope()) {
                                 using (HorizontalScope()) {
@@ -304,7 +304,6 @@ namespace ToyBox {
                             }
                         },
                         (bp, maybeBP) => {
-                            GetTitle(bp);
                             Func<string, string> titleFormatter = (t) => RichText.Bold(RichText.Orange(t));
                             if (remainingWidth == 0) remainingWidth = ummWidth;
                             var description = bp.GetDescription().MarkedSubstring(Settings.searchText);
