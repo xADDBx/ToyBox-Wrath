@@ -91,7 +91,6 @@ public static class Patcher {
         }
         try {
             current.ApplyPatch(patch);
-            BlueprintExtensions.InvalidateEnchantmentText(current);
         } catch (Exception) {
             RestoreOriginal(patch.BlueprintGuid);
             FailedPatches.Add(patch);
@@ -105,7 +104,6 @@ public static class Patcher {
             Mod.Log($"Found original blueprint; reverting.");
             var bp = ResourcesLibrary.TryGetBlueprint(BlueprintGuid.Parse(blueprintGuid));
             DeepBlueprintCopy(copy, bp);
-            BlueprintExtensions.InvalidateEnchantmentText(bp);
             AppliedPatches.Remove(blueprintGuid);
         } else {
             Mod.Error("No original blueprint found! Was it never patched?");

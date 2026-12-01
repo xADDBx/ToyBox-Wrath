@@ -314,7 +314,10 @@ namespace ToyBox.classes.MainUI {
                                     var reloadData = false;
                                     Toggle("Show GUIDs".localize(), ref Settings.showAssetIDs);
                                     20.space();
-                                    reloadData |= Toggle("Show Internal Names".localize(), ref Settings.showDisplayAndInternalNames);
+                                    if (Toggle("Show Internal Names".localize(), ref Settings.showDisplayAndInternalNames)) {
+                                        BlueprintExtensions.ClearNameCaches();
+                                        reloadData = true;
+                                    }
                                     20.space();
                                     reloadData |= Toggle("Search Descriptions".localize(), ref Settings.searchDescriptions);
                                     if (reloadData) {

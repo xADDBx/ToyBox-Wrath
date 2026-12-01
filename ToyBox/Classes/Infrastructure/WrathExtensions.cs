@@ -3,11 +3,7 @@ using System;
 using UnityEngine;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
-using Kingmaker.Blueprints.Items.Ecnchantments;
-using Kingmaker.Blueprints.Quests;
-using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.EntitySystem.Entities;
-using Kingmaker.UI;
 using Kingmaker.UI.Common;
 //using Kingmaker.UI.LevelUp.Phase;
 using Kingmaker.UnitLogic;
@@ -132,20 +128,7 @@ namespace ToyBox {
         // borrowed shamelessly and enhanced from Bag of Tricks https://www.nexusmods.com/pathfinderkingmaker/mods/26, which is under the MIT License
         {
             try {
-                // avoid exceptions on known broken items
-                var guid = bp.AssetGuid;
-                if (guid == "b60252a8ae028ba498340199f48ead67" || guid == "fb379e61500421143b52c739823b4082") return null;
-                if (bp is BlueprintItemEnchantment enchantment)
-                    return BlueprintExtensions.GetEnchantmentText(enchantment, description: true);
-                var text = bp switch {
-                    BlueprintGlobalMapPoint point => point.GetDescription(fake: false),
-                    BlueprintQuest quest => quest.Description?.ToString(),
-                    BlueprintQuestObjective objective => objective.Description?.ToString(),
-                    IUIDataProvider provider => provider.Description,
-                    _ => null
-                };
-                if (text == null) return null;
-                return BlueprintExtensions.HasUsableGameText(text) ? BlueprintExtensions.VisibleGameText(text) : "";
+                return BlueprintExtensions.GetBlueprintDescription(bp);
             } catch (Exception e) {
                 Console.Write($"{e}");
 #if DEBUG

@@ -299,7 +299,10 @@ namespace ToyBox {
                                     25.space();
                                     Toggle("Elements".localize(), ref Settings.showElements, AutoWidth());
                                     25.space();
-                                    if (Toggle("Show Display & Internal Names".localize(), ref Settings.showDisplayAndInternalNames, AutoWidth())) SearchAndPickBrowser.ReloadData();
+                                    if (Toggle("Show Display & Internal Names".localize(), ref Settings.showDisplayAndInternalNames, AutoWidth())) {
+                                        BlueprintExtensions.ClearNameCaches();
+                                        SearchAndPickBrowser.ReloadData();
+                                    }
                                 }
                             }
                         },
@@ -336,9 +339,9 @@ namespace ToyBox {
                                 // var removeIndex = titles.IndexOf("Remove".localize());
                                 // var lockIndex = titles.IndexOf("Lock".localize());
                                 if (removeIndex > -1 || lockIndex > -1) {
-                                    title = GetTitle(bp, name => RichText.Bold(RichText.Cyan(name)));
+                                    title = GetTitle(bp, CyanTitle);
                                 } else {
-                                    title = GetTitle(bp, name => RichText.Bold(RichText.Orange(name)));
+                                    title = GetTitle(bp, OrangeTitle);
                                 }
                                 titleWidth = (remainingWidth / (IsWide ? 3 : 4));
                                 var text = title.MarkedSubstring(Settings.searchText);

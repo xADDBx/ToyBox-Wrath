@@ -189,7 +189,7 @@ namespace ToyBox {
                         ch?.FeatureSelectionEntries(featureSelection),
                         () => featureSelection.AllFeatures.OrderBy(f => f.Name),
                         e => e.feature,
-                        f => $"{GetSearchKey(f)} " + (Settings.searchDescriptions ? f.Description : ""),
+                        f => $"{GetSearchKey(f)} " + (Settings.searchDescriptions ? f.GetDescription() : ""),
                         f => (new[] { GetTitle(f) }),
                         null,
                         (BlueprintFeature f, FeatureSelectionEntry selectionEntry) => {
@@ -338,14 +338,17 @@ namespace ToyBox {
                     fact,
                     BlueprintLoader.Shared.GetBlueprintsOfType<Definition>,
                     (feature) => (Definition)feature.Blueprint,
-                    (blueprint) => $"{GetSearchKey(blueprint)}" + (Settings.searchDescriptions ? $"{blueprint.Description}" : ""),
+                    (blueprint) => $"{GetSearchKey(blueprint)}" + (Settings.searchDescriptions ? blueprint.GetDescription() : ""),
                     blueprint => new[] { GetSortKey(blueprint) },
                     () => {
                         using (HorizontalScope()) {
                             var reloadData = false;
                             Toggle("Show GUIDs".localize(), ref Main.Settings.showAssetIDs);
                             20.space();
-                            reloadData |= Toggle("Show Internal Names".localize(), ref Settings.showDisplayAndInternalNames);
+                            if (Toggle("Show Internal Names".localize(), ref Settings.showDisplayAndInternalNames)) {
+                                BlueprintExtensions.ClearNameCaches();
+                                reloadData = true;
+                            }
                             20.space();
                             updateTree |= Toggle("Show Tree".localize(), ref _showTree);
                             20.space();

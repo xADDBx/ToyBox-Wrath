@@ -37,7 +37,7 @@ namespace ToyBox {
             NavigateTo? navigateTo = null
         ) {
             List<Action> todo = new();
-            if (titleFormatter == null) titleFormatter = (t) => RichText.Bold(RichText.Orange(t));
+            titleFormatter ??= OrangeTitle;
             if (remainingWidth == 0) remainingWidth = ummWidth - indent;
             var index = 0;
             IEnumerable<SimpleBlueprint> simpleBlueprints = blueprints.ToList();
@@ -81,25 +81,8 @@ namespace ToyBox {
                     var actions = blueprint.GetActions()
                         .Where(action => action.canPerform(blueprint, unit));
                     var titles = actions.Select(a => a.name);
-                    var name = GetTitle(blueprint);
-                    var displayName = blueprint.GetDisplayName();
-                    string? title;
-                    if (Settings.showDisplayAndInternalNames && displayName.Length > 0 && displayName != name) {
-                        // FIXME - horrible perf bottleneck 
-                        if (titles.Contains("Remove".localize()) || titles.Contains("Lock".localize())) {
-                            title = RichText.Bold(RichText.Cyan(displayName));
-                        } else {
-                            title = titleFormatter(displayName);
-                        }
-                        title = $"{title} : {name.Color(RGBA.darkgrey)}";
-                    } else {
-                        // FIXME - horrible perf bottleneck 
-                        if (titles.Contains("Remove".localize()) || titles.Contains("Lock".localize())) {
-                            title = RichText.Bold(RichText.Cyan(name));
-                        } else {
-                            title = titleFormatter(name);
-                        }
-                    }
+                    var title = GetTitle(blueprint, titles.Contains("Remove".localize()) || titles.Contains("Lock".localize())
+                        ? CyanTitle : titleFormatter);
                     titleWidth = (remainingWidth / (IsWide ? 3 : 4)) - indent;
                     Label(title.MarkedSubstring(Settings.searchText), Width(titleWidth));
                     remWidth -= titleWidth;
