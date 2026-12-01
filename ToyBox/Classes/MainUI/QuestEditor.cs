@@ -218,8 +218,12 @@ namespace ToyBox {
                         using (VerticalScope(MaxWidth(600))) {
                             foreach (var location in locations) {
                                 var bp = location.GetBlueprint();
-                                if (bp != null)
-                                    ActionButton(RichText.Yellow(bp.name), () => Teleport.To(location));
+                                if (bp != null) {
+                                    var title = bp.GetDisplayName();
+                                    if (title == bp.name || !BlueprintExtensions.HasUsableGameText(title))
+                                        title = "Location ({0})".FormatLocalized(bp.name ?? bp.AssetGuid.ToString());
+                                    ActionButton(RichText.Yellow(title), () => Teleport.To(location));
+                                }
                             }
                         }
                     }

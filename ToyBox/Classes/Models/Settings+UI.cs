@@ -77,7 +77,7 @@ namespace ToyBox {
                         uiCulture = CultureInfo.GetCultureInfo(Mod.ModKitSettings.uiCultureCode);
                         cultures = CultureInfo.GetCultures(CultureTypes.AllCultures).OrderBy(ci => ci.DisplayName).ToList();
                         if (Main.Settings.onlyShowLanguagesWithFiles) {
-                            var languages = LocalizationManager.getLanguagesWithFile().ToHashSet();
+                            var languages = LocalizationManager.getLanguagesWithFile();
                             cultures = cultures
                                        .Where(ci => languages.Contains(ci.Name))
                                        .OrderBy(ci => ci.DisplayName).

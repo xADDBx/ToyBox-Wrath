@@ -27,28 +27,21 @@ namespace ToyBox {
     public static partial class BlueprintExtensions {
         public static Settings Settings => Main.Settings;
 
-        private static ConditionalWeakTable<object, List<string>> _cachedCollationNames = new() { };
-        private static readonly HashSet<BlueprintGuid> BadList = new();
+        private static volatile ConditionalWeakTable<SimpleBlueprint, List<string>> _cachedCollationNames = new();
+        private static readonly ConcurrentDictionary<BlueprintGuid, byte> BadList = new();
         public static void ResetCollationCache() {
             _cachedCollationNames = new();
+            BadList.Clear();
             ClearNameCaches();
             descriptions = new();
         }
-        private static void AddOrUpdateCachedNames(SimpleBlueprint bp, List<string> names) {
-            names = names.Distinct().ToList();
-            if (_cachedCollationNames.TryGetValue(bp, out _)) {
-                _cachedCollationNames.Remove(bp);
-                //Mod.Log($"removing: {bp.NameSafe()}");
-            }
-            _cachedCollationNames.Add(bp, names);
-            //Mod.Log($"adding: {bp.NameSafe()} - {names.Count} - {String.Join(", ", names)}");
-        }
 
-        private static Dictionary<Type, List<(Func<SimpleBlueprint, bool>, string)>> PropertyAccessors = new();
+        private static readonly ConcurrentDictionary<Type, List<(Func<SimpleBlueprint, bool>, string)>> PropertyAccessors = new();
         private static readonly ConcurrentDictionary<Type, string> TypeNamesCache = new();
         internal static string GetCollationTypeName(this SimpleBlueprint bp) =>
             TypeNamesCache.GetOrAdd(bp.GetType(), type => type.Name.Replace("Blueprint", ""));
-        public static void CacheTypeProperties(Type type) {
+        public static void CacheTypeProperties(Type type) => PropertyAccessors[type] = CreateTypeProperties(type);
+        private static List<(Func<SimpleBlueprint, bool>, string)> CreateTypeProperties(Type type) {
             var accessors = new List<(Func<SimpleBlueprint, bool>, string)>();
             foreach(var prop in type.GetProperties(AccessTools.allDeclared).Where(p => p.Name.StartsWith("Is") && p.PropertyType == typeof(bool))) {
                 var mi = prop.GetGetMethod(true);
@@ -65,14 +58,11 @@ namespace ToyBox {
                 }
             }
 
-            PropertyAccessors[type] = accessors;
+            return accessors;
         }
         public static IEnumerable<string> Attributes(this SimpleBlueprint bp) {
-            if (BadList.Contains(bp.AssetGuid)) return Enumerable.Empty<string>();
-            if (!PropertyAccessors.TryGetValue(bp.GetType(), out var accessors)) {
-                CacheTypeProperties(bp.GetType());
-                accessors = PropertyAccessors[bp.GetType()];
-            }
+            if (BadList.ContainsKey(bp.AssetGuid)) return Enumerable.Empty<string>();
+            var accessors = PropertyAccessors.GetOrAdd(bp.GetType(), CreateTypeProperties);
 
             List<string> modifiers = new List<string>();
             foreach (var accessor in accessors) {
@@ -82,63 +72,62 @@ namespace ToyBox {
                     }
                 } catch (Exception e) {
                     Mod.Warn($"Error accessing property on {bp.name}: {e.Message}");
-                    BadList.Add(bp.AssetGuid);
+                    BadList.TryAdd(bp.AssetGuid, 0);
                     break;
                 }
             }
             return modifiers;
         }
         private static List<string> DefaultCollationNames(this SimpleBlueprint bp, string[] extras) {
-            _cachedCollationNames.TryGetValue(bp, out var names);
-            if (names == null) {
-                var namesSet = new HashSet<string>();
-                namesSet.Add(bp.GetCollationTypeName());
-
-                foreach (var attribute in bp.Attributes()) {
-                    namesSet.Add(attribute.Orange());
-                }
-                names = namesSet.ToList();
-                _cachedCollationNames.Add(bp, names);
-            }
-            
-            return [..names, ..extras];
+            // Only cache the base attributes. Callers supply current-language or filter-specific groups.
+            var names = _cachedCollationNames.GetValue(bp, blueprint => {
+                var typeName = blueprint.GetCollationTypeName();
+                var result = new HashSet<string> { typeName };
+                foreach (var attribute in blueprint.Attributes()) result.Add(attribute.Orange());
+                return result.ToList();
+            });
+            var groups = new List<string>(names.Count + extras.Length);
+            groups.AddRange(names);
+            foreach (var extra in extras) AddGroup(groups, extra);
+            return groups;
         }
+        // The stock Browser adds a member for each key returned, including repeated keys.
+        private static void AddGroup(List<string> groups, string key) {
+            if (!string.IsNullOrEmpty(key) && !groups.Contains(key)) groups.Add(key);
+        }
+
         public static List<string> CollationNames(this SimpleBlueprint bp, params string[] extras) => DefaultCollationNames(bp, extras);
         public static List<string> CollationNames(this BlueprintCharacterClass bp, params string[] extras) {
             var names = DefaultCollationNames(bp, extras);
-            if (bp.IsArcaneCaster) names.Add("Arcane");
-            if (bp.IsDivineCaster) names.Add("Divine");
-            if (bp.IsMythic) names.Add("Mythic");
+            if (bp.IsArcaneCaster) AddGroup(names, "Arcane");
+            if (bp.IsDivineCaster) AddGroup(names, "Divine");
+            if (bp.IsMythic) AddGroup(names, "Mythic");
             return names;
         }
         public static List<string> CollationNames(this BlueprintSpellbook bp, params string[] extras) {
             var names = DefaultCollationNames(bp, extras);
-            if (bp.CharacterClass.IsDivineCaster) names.Add("Divine");
-            AddOrUpdateCachedNames(bp, names);
+            if (bp.CharacterClass?.IsDivineCaster == true) AddGroup(names, "Divine");
             return names;
         }
         public static List<string> CollationNames(this BlueprintBuff bp, params string[] extras) {
             var names = DefaultCollationNames(bp, extras);
-            if (bp.Harmful) names.Add("Harmful");
-            if (bp.RemoveOnRest) names.Add("Rest Removes");
-            if (bp.RemoveOnResurrect) names.Add("Res Removes");
-            if (bp.Ranks > 0) names.Add($"{bp.Ranks} Ranks");
+            if (bp.Harmful) AddGroup(names, "Harmful");
+            if (bp.RemoveOnRest) AddGroup(names, "Rest Removes");
+            if (bp.RemoveOnResurrect) AddGroup(names, "Res Removes");
+            if (bp.Ranks > 0) AddGroup(names, $"{bp.Ranks} Ranks");
 
-            AddOrUpdateCachedNames(bp, names);
             return names;
         }
         public static List<string> CollationNames(this BlueprintIngredient bp, params string[] extras) {
             var names = DefaultCollationNames(bp, extras);
-            if (bp.Destructible) names.Add("Destructible");
-            if (bp.FlavorText != null) names.Add(bp.FlavorText);
-            AddOrUpdateCachedNames(bp, names);
+            if (bp.Destructible) AddGroup(names, "Destructible");
+            AddGroup(names, bp.FlavorText);
             return names;
         }
         public static List<string> CollationNames(this BlueprintArea bp, params string[] extras) {
             var names = DefaultCollationNames(bp, extras);
             var typeName = bp.GetCollationTypeName();
-            if (typeName == "Area") names.Add($"Area CR{bp.CR}");
-            AddOrUpdateCachedNames(bp, names);
+            if (typeName == "Area") AddGroup(names, $"Area CR{bp.CR}");
             return names;
         }
         public static List<string> CollationNames(this BlueprintEtude bp, params string[] extras) {
@@ -154,11 +143,14 @@ namespace ToyBox {
             //if (bp.HasLinkedAreaPart) names.Add($"area {bp.LinkedAreaPart.name}".yellow());
             //foreach (var condition in bp.ActivationCondition?.Conditions)
             //    names.Add(condition.GetCaption().yellow());
-            AddOrUpdateCachedNames(bp, names);
             return names;
         }
-        public static string[] CaptionNames(this SimpleBlueprint bp) => bp.m_AllElements?.OfType<Condition>()?.Select(e => e.GetCaption() ?? "")?.ToArray() ?? new string[] { };
+        public static string[] CaptionNames(this SimpleBlueprint bp) => bp.m_AllElements?.OfType<Condition>()?.Select(e => e.GetCaption() ?? "")?.ToArray() ?? Array.Empty<string>();
         public static List<String> CaptionCollationNames(this SimpleBlueprint bp) => bp.CollationNames(bp.CaptionNames());
+        internal static string ConditionTypeCaption(this Condition condition) {
+            var name = condition.GetType().Name;
+            return $"ToyBox.Condition.Type.{name}".localize(name);
+        }
         // Custom Attributes that Owlcat uses 
         public static IEnumerable<InfoBoxAttribute> GetInfoBoxes(this SimpleBlueprint bp) => bp.GetAttributes<InfoBoxAttribute>();
         public static string GetInfoBoxDescription(this SimpleBlueprint bp) => string.Join("\n", bp.GetInfoBoxes().Select(attr => attr.Text));

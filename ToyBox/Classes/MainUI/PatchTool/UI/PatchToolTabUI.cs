@@ -21,6 +21,9 @@ using UnityEngine;
 
 namespace ToyBox.PatchTool;
 public class PatchToolTabUI {
+    private static ulong FlagBits(object value, Type type) =>
+        Enum.GetUnderlyingType(type) == typeof(ulong) ? Convert.ToUInt64(value) : unchecked((ulong)Convert.ToInt64(value));
+
     public PatchState CurrentState;
     private Dictionary<string, BlueprintPickerGUI> pickerGUIs = new();
     private Dictionary<string, object> editStates = new();
@@ -49,7 +52,7 @@ public class PatchToolTabUI {
     }
     public void OnGUI() {
         visited.Clear();
-        DisclosureToggle("Show Blueprint Picker", ref showBlueprintPicker);
+        DisclosureToggle("Show Blueprint Picker".localize(), ref showBlueprintPicker);
         if (showBlueprintPicker) {
             pickerGUIs[""].OnGUI(SetTarget);
         }
@@ -73,16 +76,19 @@ public class PatchToolTabUI {
                     Space(20);
                     using (VerticalScope()) {
                         using (HorizontalScope()) {
-                            Label($"Current Patch targets bp: {BlueprintExtensions.GetTitle(CurrentState.Blueprint).Cyan()}({CurrentState.Blueprint.name ?? CurrentState.Blueprint.AssetGuid.ToString()}) and has {CurrentState.Operations.Count.ToString().Cyan()} operations.");
+                            Label("Current patch targets {0} ({1}) and has {2} operations.".FormatLocalized(
+                                BlueprintExtensions.GetTitle(CurrentState.Blueprint).Cyan(),
+                                CurrentState.Blueprint.name ?? CurrentState.Blueprint.AssetGuid.ToString(),
+                                CurrentState.Operations.Count.ToString().Cyan()));
                             Space(30);
                             using (VerticalScope()) {
                                 int count = 0;
                                 foreach (var op in CurrentState.Operations.ToList()) {
                                     count++;
                                     using (HorizontalScope()) {
-                                        Label($"Operation: {op.OperationType}", Width(200));
+                                        Label("Operation: {0}".FormatLocalized(PatchToolText.OperationCaption(op.OperationType)), Width(200));
                                         Space(20);
-                                        Label($"Field: {op.FieldName}", Width(300));
+                                        Label("Field: {0}".FormatLocalized(op.FieldName), Width(300));
                                         Space(20);
                                         ReflectionTreeView.DetailToggle("Inspect".localize(), op, op, 0);
                                         Space(20);
@@ -189,12 +195,11 @@ public class PatchToolTabUI {
             foreach (var field in fbo) {
                 var path2 = path + field.Key.Name;
                 using (HorizontalScope()) {
-                    if (ShouldDisplayField(field.Key.FieldType)) {
-                        bool isEnum = typeof(Enum).IsAssignableFrom(field.Key.FieldType);
-                        bool isFlagEnum = field.Key.FieldType.IsDefined(typeof(FlagsAttribute), false);
+                    var fieldType = field.Key.FieldType;
+                    if (ShouldDisplayField(fieldType)) {
                         string generics = "";
-                        if (field.Key.FieldType.IsGenericType) {
-                            generics = field.Key.FieldType.GetGenericArguments().Select(t => t.Name).ToContentString().Replace("\"", "");
+                        if (fieldType.IsGenericType) {
+                            generics = fieldType.GetGenericArguments().Select(PatchToolText.TypeCaption).ToContentString().Replace("\"", "");
                         }
                         Space(IndentPerLevel);
                         if (Main.Settings.showPatchToolDeleteButtons && field.Value != null) {
@@ -213,12 +218,14 @@ public class PatchToolTabUI {
                                 }, AutoWidth());
                             }
                         }
-                        if (toggleStates.TryGetValue(path2, out var shouldPaint) && shouldPaint) {
-                            Label($"{field.Key.Name} ({(isFlagEnum ? "Flag " : "")}{(isEnum ? "Enum: " : "")}{field.Key.FieldType.Name}{generics})".Cyan(), Width(500));
-                        } else {
-                            Label($"{field.Key.Name} ({(isFlagEnum ? "Flag " : "")}{(isEnum ? "Enum: " : "")}{field.Key.FieldType.Name}{generics})", Width(500));
+                        var typeCaption = PatchToolText.TypeCaption(fieldType) + generics;
+                        if (fieldType.IsEnum) {
+                            var prefix = fieldType.IsDefined(typeof(FlagsAttribute), false) ? "Flag ".localize() : "";
+                            typeCaption = prefix + "Enum: ".localize() + typeCaption;
                         }
-                        FieldGUI(o, type, wouldBePatch, field.Key.FieldType, field.Value, field.Key, path2);
+                        var caption = $"{PatchToolText.FieldCaption(field.Key)} ({typeCaption})";
+                        Label(toggleStates.TryGetValue(path2, out var shouldPaint) && shouldPaint ? caption.Cyan() : caption, Width(500));
+                        FieldGUI(o, type, wouldBePatch, fieldType, field.Value, field.Key, path2);
                     }
                 }
                 if (addItemStates.TryGetValue(path2 + "2", out var activeAddItemState)) {
@@ -253,11 +260,8 @@ public class PatchToolTabUI {
             if (!toggleStates.TryGetValue(path, out var state)) {
                 state = false;
             }
-            if (state) {
-                Label(@object.ToString().Cyan(), Width(500));
-            } else {
-                Label(@object.ToString(), Width(500));
-            }
+            var caption = PatchToolText.EnumValueCaption((Enum)@object);
+            Label(state ? caption.Cyan() : caption, Width(500));
             DisclosureToggle("Show Values".localize(), ref state, 800);
             Space(-800);
             toggleStates[path] = state;
@@ -265,17 +269,18 @@ public class PatchToolTabUI {
                 using (VerticalScope()) {
                     Label("");
                     using (HorizontalScope()) {
+                        var enumNames = Enum.GetNames(type);
+                        if (enumNames.Length == 0) return;
                         if (!editStates.TryGetValue(path, out var curValue)) {
-                            if (isFlagEnum) curValue = Convert.ChangeType(@object, Enum.GetUnderlyingType(type));
-                            else curValue = 0;
+                            if (isFlagEnum) curValue = FlagBits(@object, type);
+                            else curValue = Array.IndexOf(enumNames, Enum.GetName(type, @object));
                         }
-                        var vals = Enum.GetValues(type).Cast<object>();
-                        var enumNames = vals.Select(val => val.ToString()).ToArray();
-                        var enumValues = vals.Select(Convert.ToInt64).ToArray();
+                        var enumCaptions = enumNames.Select(name => PatchToolText.EnumCaption(type, name)).ToArray();
                         var cellsPerRow = Math.Min(4, enumNames.Length);
                         if (isFlagEnum) {
-                            var tmp = Convert.ToInt64(curValue);
-                            int totalFlags = vals.Count();
+                            var enumValues = Enum.GetValues(type);
+                            var tmp = (ulong)curValue;
+                            int totalFlags = enumNames.Length;
                             int rows = (totalFlags + cellsPerRow - 1) / cellsPerRow;
 
                             using (VerticalScope()) {
@@ -283,16 +288,15 @@ public class PatchToolTabUI {
                                 for (int row = 0; row < rows; row++) {
                                     using (HorizontalScope()) {
                                         for (int col = 0; col < cellsPerRow && flagIndex < totalFlags; col++, flagIndex++) {
-                                            var flagName = enumNames[flagIndex];
-                                            var flagValue = enumValues[flagIndex];
-                                            var isSet = (tmp & flagValue) != 0;
+                                            var flagValue = FlagBits(enumValues.GetValue(flagIndex), type);
+                                            var isSet = flagValue == 0 ? tmp == 0 : (tmp & flagValue) == flagValue;
                                             bool newIsSet = isSet;
 
-                                            Toggle(flagName, ref newIsSet, Width(200));
+                                            Toggle(enumCaptions[flagIndex], ref newIsSet, Width(200));
 
                                             if (newIsSet != isSet) {
                                                 if (newIsSet) {
-                                                    tmp |= flagValue;
+                                                    tmp = flagValue == 0 ? 0 : tmp | flagValue;
                                                 } else {
                                                     tmp &= ~flagValue;
                                                 }
@@ -302,9 +306,7 @@ public class PatchToolTabUI {
                                 }
                                 editStates[path] = tmp;
                                 ActionButton("Change".localize(), () => {
-                                    var underlyingType = Enum.GetUnderlyingType(type);
-                                    var convertedValue = Convert.ChangeType(tmp, underlyingType);
-                                    var newValue = Enum.ToObject(type, convertedValue);
+                                    var newValue = Enum.ToObject(type, tmp);
                                     PatchOperation tmpOp = new(PatchOperation.PatchOperationType.ModifyPrimitive, info.Name, type, newValue, parentType);
                                     PatchOperation op = wouldBePatch.AddOperation(tmpOp);
                                     CurrentState.AddOp(op);
@@ -313,11 +315,11 @@ public class PatchToolTabUI {
                             }
                         } else {
                             var tmp = (int)curValue;
-                            SelectionGrid(ref tmp, enumNames, cellsPerRow, Width(200 * cellsPerRow));
+                            SelectionGrid(ref tmp, enumCaptions, cellsPerRow, Width(200 * cellsPerRow));
                             editStates[path] = tmp;
                             Space(20);
                             ActionButton("Change".localize(), () => {
-                                PatchOperation tmpOp = new(PatchOperation.PatchOperationType.ModifyPrimitive, info.Name, type, Enum.Parse(type, enumNames[tmp]), parentType);
+                                PatchOperation tmpOp = new(PatchOperation.PatchOperationType.ModifyPrimitive, info.Name, type, (tmp >= 0 ? Enum.Parse(type, enumNames[tmp]) : @object), parentType);
                                 PatchOperation op = wouldBePatch.AddOperation(tmpOp);
                                 CurrentState.AddOp(op);
                                 CurrentState.CreateAndRegisterPatch();
@@ -328,7 +330,7 @@ public class PatchToolTabUI {
             }
         } else if (PatchToolUtils.TypeOrBaseIsDirectlyInUnityDLL(type) && type != typeof(SharedStringAsset) && !CurrentState.DangerousOperationsEnabled) {
             if (@object == null) {
-                Label("Null", Width(500));
+                Label("Null".localize(), Width(500));
                 return;
             }
             string label;
@@ -342,7 +344,7 @@ public class PatchToolTabUI {
             Label("Unity Object".localize(), Width(300));
             Space(20);
             if (@object is Sprite sprite) {
-                ActionButton("Dump to ToyBox folder", () => {
+                ActionButton("Dump to ToyBox folder".localize(), () => {
                     var dumpDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
                     sprite.texture.SaveTextureToFile(Path.Combine(dumpDir, sprite.name + ".png"), -1, -1, MiscExtensions.SaveTextureFileFormat.PNG, 100, false);
                     try {
@@ -355,13 +357,13 @@ public class PatchToolTabUI {
                 state = false;
             }
             var label = (@object as BlueprintReferenceBase)?.Guid.ToString();
-            if (label.IsNullOrEmpty()) label = "Null or Empty Reference";
+            if (label.IsNullOrEmpty()) label = "Null or Empty Reference".localize();
             else {
                 var bp = (@object as BlueprintReferenceBase)?.GetBlueprint();
                 if (bp != null) {
                     label = BlueprintExtensions.GetTitle(bp) + $" ({label})";
                 } else {
-                    label = "Invalid Reference".Orange() + $" ({label})";
+                    label = "Invalid Reference".localize().Orange() + $" ({label})";
                 }
             }
             if (state) {
@@ -389,16 +391,16 @@ public class PatchToolTabUI {
                         }, t);
                     }
                 } else {
-                    Label("Non-Generic Reference. If you're seeing this please report to mod author!".Yellow().Bold());
+                    Label("Non-Generic Reference. If you're seeing this please report to mod author!".localize().Yellow().Bold());
                 }
             }
         } else if (primitiveTypes.Contains(type)) {
             var n = $"{RuntimeHelpers.GetHashCode(this)}{RuntimeHelpers.GetHashCode(parent)}{RuntimeHelpers.GetHashCode(info)}{RuntimeHelpers.GetHashCode(@object)}";
             if (GUI.GetNameOfFocusedControl() == n) {
-                Label((@object?.ToString() ?? "<Field is null>").Cyan(), Width(500));
+                Label((@object?.ToString() ?? "<Field is null>".localize()).Cyan(), Width(500));
                 toggleStates[path] = true;
             } else {
-                Label(@object?.ToString() ?? "<Field is null>", Width(500));
+                Label(@object?.ToString() ?? "<Field is null>".localize(), Width(500));
                 toggleStates[path] = false;
             }
             if (!editStates.TryGetValue(path, out var curValue)) {
@@ -420,7 +422,7 @@ public class PatchToolTabUI {
                         result = parameters[1];
                     } else {
                         Space(20);
-                        Label($"Failed to parse value {tmp} to type {type.Name}".Orange());
+                        Label("Failed to parse value {0} to type {1}".FormatLocalized(tmp, PatchToolText.TypeCaption(type)).Orange());
                     }
                 }
                 if (result != null) {
@@ -432,7 +434,7 @@ public class PatchToolTabUI {
             });
         } else if (PatchToolUtils.IsListOrArray(type)) {
             if (@object == null) {
-                Label("Null", Width(500));
+                Label("Null".localize(), Width(500));
                 return;
             }
             Type defaultType = null;
@@ -486,9 +488,9 @@ public class PatchToolTabUI {
         } else {
             if (@object == null) {
                 if (!type.IsValueType) {
-                    Label("Null", Width(500));
+                    Label("Null".localize(), Width(500));
                 } else {
-                    Label("Null (value)", Width(500));
+                    Label("Null (value)".localize(), Width(500));
                 }
                 return;
             }
@@ -497,7 +499,7 @@ public class PatchToolTabUI {
             }
             string label;
             try {
-                label = @object?.ToString() ?? "Null (value)";
+                label = @object?.ToString() ?? "Null (value)".localize();
             } catch (Exception ex) {
                 Mod.Trace($"Error in FieldGUI ToString for field {info.Name}:\n{ex.ToString()}");
                 label = "Exception in ToString".Orange();
@@ -527,11 +529,9 @@ public class PatchToolTabUI {
         PatchOperation op = wouldBePatch.AddOperation(tmpOp);
         using (HorizontalScope()) {
             Space(-13);
-            if (toggleStates.TryGetValue(path, out var shouldPaint) && shouldPaint) {
-                Label($"[{index}] ({elem?.GetType().Name ?? "Null"})".Cyan(), Width(500));
-            } else {
-                Label($"[{index}] ({elem?.GetType().Name ?? "Null"})", Width(500));
-            }
+            var elementType = elem?.GetType();
+            var caption = $"[{index}] ({(elementType == null ? "Null".localize() : PatchToolText.TypeCaption(elementType))})";
+            Label(toggleStates.TryGetValue(path, out var shouldPaint) && shouldPaint ? caption.Cyan() : caption, Width(500));
             FieldGUI(parent, parent.GetType(), op, elem?.GetType() ?? defaultType, elem, info, path + $"[{index}]");
 
             Space(20);

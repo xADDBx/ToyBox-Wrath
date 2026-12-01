@@ -31,7 +31,7 @@ public class BlueprintPickerGUI {
                 else category = setCategory;
                 if (showBrowserPicker || setCategory != null) {
                     if (setCategory == null) {
-                        if (GridPicker("BP Category", ref category, categories, "Nothing", t => t.Name, ref categorySearchString)) {
+                        if (GridPicker("BP Category".localize(), ref category, categories, "Nothing".localize(), PatchToolText.TypeCaption, ref categorySearchString)) {
                             browser.ReloadData();
                             bps = null;
                         }
@@ -44,14 +44,13 @@ public class BlueprintPickerGUI {
                                 browser.OnGUI(bps, () => bps, bp => bp, bp => BlueprintExtensions.GetSearchKey(bp, true), bp => [BlueprintExtensions.GetSortKey(bp)], null,
                                     (bp, maybeBp) => {
                                         string description = "";
-                                        Func<string, string> titleFormatter = (t) => RichText.Bold(RichText.Orange(t));
                                         if (bp is BlueprintItem itemBlueprint && itemBlueprint.FlavorText?.Length > 0)
                                             description = $"{itemBlueprint.FlavorText.StripHTML().Color(RGBA.notable)}\n{description}";
                                         else description = bp.GetDescription() ?? "";
                                         using (HorizontalScope()) {
                                             string title = BlueprintExtensions.GetTitle(bp, BlueprintExtensions.CyanTitle);
                                             Space(10);
-                                            var typeString = bp.GetType().Name;
+                                            var typeString = PatchToolText.TypeCaption(bp.GetType());
                                             using (HorizontalScope()) {
                                                 ActionButton("Pick Blueprint".localize(), () => {
                                                     callback(bp.AssetGuid.ToString());

@@ -76,7 +76,8 @@ namespace ToyBox {
                             0,
                             (lvl) => {
                                 if (lvl < spellbook.Blueprint.MaxSpellLevel + 1) {
-                                    var levelText = spellbook.Blueprint?.SpellsPerDay?.GetCount(casterLevel, lvl) != null ? ModKit.RichText.Bold($"L{lvl}") : ModKit.RichText.Grey($"L{lvl}");
+                                    var levelCaption = "L{0}".FormatLocalized(lvl);
+                                    var levelText = spellbook.Blueprint?.SpellsPerDay?.GetCount(casterLevel, lvl) != null ? ModKit.RichText.Bold(levelCaption) : ModKit.RichText.Grey(levelCaption);
                                     var knownCount = spellbook.GetKnownSpells(lvl).Count;
                                     var countText = knownCount > 0 ? ModKit.RichText.White($" ({knownCount})") : "";
                                     return levelText + countText;
@@ -92,10 +93,10 @@ namespace ToyBox {
                         }
                         Space(20);
                         if (casterLevel > 0) {
-                            ActionButton("-1 CL", () => CasterHelpers.LowerCasterLevel(spellbook), AutoWidth());
+                            ActionButton("-1 CL".localize(), () => CasterHelpers.LowerCasterLevel(spellbook), AutoWidth());
                         }
                         if (casterLevel < 80) {
-                            ActionButton("+1 CL", () => CasterHelpers.AddCasterLevel(spellbook), AutoWidth());
+                            ActionButton("+1 CL".localize(), () => CasterHelpers.AddCasterLevel(spellbook), AutoWidth());
                         }
                         // removes opposition schools; these are not cleared when removing facts; to add new opposition schools, simply add the corresponding fact again
                         if (spellbook.OppositionSchools.Any()) {
@@ -137,8 +138,8 @@ namespace ToyBox {
                             return availableSpells.ToHashSet().ToList(); // todo: why are there duplicates here?
                         },
                         feature => feature.Blueprint,
-                        blueprint => $"{GetTitle(blueprint)}" + (Settings.searchDescriptions ? $" {blueprint.GetDescription()}" : ""),
-                                        blueprint => (new[] { GetTitle(blueprint) }),
+                        blueprint => GetSearchKey(blueprint, true) + (Settings.searchDescriptions ? $" {blueprint.GetDescription()}" : ""),
+                        blueprint => new[] { GetSortKey(blueprint) },
                         () => {
                             using (HorizontalScope()) {
                                 bool needsReload = false;
@@ -207,16 +208,20 @@ namespace ToyBox {
                 spellbookBrowser = new Browser<BlueprintSpellbook, Spellbook>(Mod.ModKitSettings.searchAsYouType);
                 SpellbookBrowserDict[ch] = spellbookBrowser;
             }
-            if (forceShowAll) {
-                spellbookBrowser.ShowAll = true;
-                spellbookBrowser.needsReloadData = true;
+            if (spellbookBrowser.DisplayShowAllGUI == forceShowAll) {
+                spellbookBrowser.DisplayShowAllGUI = !forceShowAll;
+                if (forceShowAll && !spellbookBrowser.ShowAll) {
+                    spellbookBrowser.ShowAll = true;
+                    spellbookBrowser.startedLoadingAvailable = true;
+                }
+                spellbookBrowser.ReloadData();
             }
             spellbookBrowser.OnGUI(
                 spellbooks,
                 BlueprintLoader.Shared.GetBlueprintsOfType<BlueprintSpellbook>,
                 (feature) => feature.Blueprint,
-                blueprint => $"{GetTitle(blueprint)}" + (Settings.searchDescriptions ? $" {blueprint.GetDescription()}" : ""),
-                blueprint => new[] { GetTitle(blueprint) },
+                blueprint => GetSearchKey(blueprint, true) + (Settings.searchDescriptions ? $" {blueprint.GetDescription()}" : ""),
+                blueprint => new[] { GetSortKey(blueprint) },
                 () => {
                     using (HorizontalScope()) {
                         Toggle("Show GUIDs".localize(), ref Main.Settings.showAssetIDs, 150.width());

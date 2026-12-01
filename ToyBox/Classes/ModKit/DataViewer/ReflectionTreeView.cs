@@ -148,7 +148,7 @@ namespace ModKit.DataViewer {
                                     Width(250));
                     GUILayout.Space(10f);
                     var isSearching = ReflectionSearch.Shared.isSearching;
-                    ActionButton(isSearching ? "Stop" : "Search",
+                    ActionButton((isSearching ? "Stop" : "Search").localize(),
                                  () => {
                                      if (isSearching)
                                          ReflectionSearch.Shared.Stop();
@@ -162,12 +162,12 @@ namespace ModKit.DataViewer {
                                  },
                                  AutoWidth());
                     10.space();
-                    if (ValueAdjuster("Max Depth:", ref ReflectionSearch.maxSearchDepth)) ReflectionSearch.Shared.StartSearch(_tree.RootNode, SearchTerms, updateCounts, _searchResults);
+                    if (ValueAdjuster("Max Depth:".localize(), ref ReflectionSearch.maxSearchDepth)) ReflectionSearch.Shared.StartSearch(_tree.RootNode, SearchTerms, updateCounts, _searchResults);
                     10.space();
                     if (visitCount > 0)
-                        Label($"found {_searchResults.Count}".Cyan()
-                              + $" visited: {visitCount} (d: {searchDepth} b: {searchBreadth})".Orange());
-                    Toggle("Show Nulls/Empties", ref Mod.ModKitSettings.toggleDataViewerShowNullAndEmpties);
+                        Label("found {0}".FormatLocalized(_searchResults.Count).Cyan()
+                              + " visited: {0} (d: {1} b: {2})".FormatLocalized(visitCount, searchDepth, searchBreadth).Orange());
+                    Toggle("Show Nulls/Empties".localize(), ref Mod.ModKitSettings.toggleDataViewerShowNullAndEmpties);
                     GUILayout.FlexibleSpace();
                     //                  10.space();
                     //                    Toggle("Enable Value Selection For Copy", ref enableCopy);
@@ -242,7 +242,7 @@ namespace ModKit.DataViewer {
                                                     toggleState = ToggleState.Off;
                                                 if (node.Node.NodeType == NodeType.Root) {
                                                     if (node.matches.Count == 0) return false;
-                                                    Label("Search Results".Cyan().Bold());
+                                                    Label("Search Results".localize().Cyan().Bold());
                                                 }
                                                 else
                                                     DrawNodePrivate(node.Node, depth, ref toggleState);
