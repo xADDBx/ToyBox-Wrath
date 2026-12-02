@@ -18,10 +18,7 @@ namespace ModKit {
         public SortedDictionary<string, string> Strings { get; set; } = new(StringComparer.Ordinal);
 
         public static Language Deserialize(string pathToFile) {
-            Language loadedLanguage;
-            using (StreamReader file = File.OpenText(pathToFile)) {
-                loadedLanguage = JsonConvert.DeserializeObject<Language>(file.ReadToEnd());
-            }
+            var loadedLanguage = JsonConvert.DeserializeObject<Language>(File.ReadAllText(pathToFile));
             if (loadedLanguage != null) loadedLanguage.Strings ??= new();
             return loadedLanguage;
         }
@@ -61,7 +58,6 @@ namespace ModKit {
         private static HashSet<string> _availableLocales;
         private static string _localFolderPath;
         private static readonly ConcurrentDictionary<string, byte> MissingKeys = new(StringComparer.Ordinal);
-        private static readonly ConcurrentDictionary<(string format, int arity), bool> ValidFormats = new();
         internal static bool isEnabled => _catalog != null;
         public static string FilePath { get; private set; }
 
@@ -113,33 +109,11 @@ namespace ModKit {
         }
 
         internal static string FormatLocalized(this string source, params object[] values) {
-            var catalog = _catalog;
-            if (catalog != null) {
-                bool selected = catalog.Selected.TryGetValue(source, out var format);
-                if (selected && TryFormat(format, values, out var text)) return text;
-                if (catalog.Selected != catalog.English && catalog.English.TryGetValue(source, out format)) {
-                    if (TryFormat(format, values, out text)) return text;
-                } else if (!selected) {
-                    MissingKeys.TryAdd(source, 0);
-                }
-            }
-            return string.Format(source, values);
-        }
-
-        private static bool TryFormat(string format, object[] values, out string text) {
-            text = null;
-            if (string.IsNullOrWhiteSpace(format)) return false;
-            if (!ValidFormats.GetOrAdd((format, values.Length), key => {
-                try {
-                    var markers = Enumerable.Range(0, key.arity).Select(i => $"\u001f{i}\u001f").ToArray();
-                    var sample = string.Format(key.format, markers);
-                    return markers.All(sample.Contains);
-                } catch (FormatException) { return false; }
-            })) return false;
             try {
-                text = string.Format(format, values);
-                return true;
-            } catch (FormatException) { return false; }
+                return string.Format(source.localize(), values);
+            } catch (FormatException) {
+                return string.Format(source, values);
+            }
         }
 
         public static Language Import(Action<Exception> onError = null) {

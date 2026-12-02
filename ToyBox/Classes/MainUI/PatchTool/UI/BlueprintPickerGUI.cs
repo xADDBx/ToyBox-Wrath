@@ -47,7 +47,7 @@ public class BlueprintPickerGUI {
                                         if (bp is BlueprintItem itemBlueprint && itemBlueprint.GetItemFlavorText() is { Length: > 0 } flavorText)
                                             description = $"{flavorText.Color(RGBA.notable)}\n{description}";
                                         using (HorizontalScope()) {
-                                            string title = BlueprintExtensions.GetTitle(bp, BlueprintExtensions.CyanTitle);
+                                            string title = BlueprintExtensions.GetTitle(bp, name => name.Cyan().Bold());
                                             Space(10);
                                             var typeString = PatchToolText.TypeCaption(bp.GetType());
                                             using (HorizontalScope()) {
