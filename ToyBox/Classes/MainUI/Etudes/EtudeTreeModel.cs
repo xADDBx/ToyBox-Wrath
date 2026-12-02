@@ -148,7 +148,7 @@ namespace ToyBox {
             };
 
             if (etudeInfo?.Comment?.Length > 0) {
-                if (commentTranslations.TryGetValue(etudeInfo.Comment.Trim(), out var translatedComment)) {
+                if (commentTranslations.TryGetValue(Utils.CommentKey(etudeInfo.Comment), out var translatedComment)) {
                     etudeInfo.Comment = translatedComment;
                 }
             }

@@ -76,6 +76,7 @@ namespace ToyBox {
                 }
             }
         }
+        internal static string CommentKey(string text) => text.Trim().Replace("\r\n", "\n").Replace('\r', '\n');
         public static Dictionary<string, string> ReadTranslations() {
             try {
                 var path = Mod.modEntryPath;
@@ -87,7 +88,7 @@ namespace ToyBox {
                 for (var ii = 0; ii + 1 < chunks.Length; ii += 4) {
                     //Mod.Debug($"{ii} => {chunks[ii]}");
 
-                    var key = chunks[ii + 1].Trim();
+                    var key = CommentKey(chunks[ii + 1]);
                     var value = chunks[ii + 3].Trim();
                     if (key.Length == 0 || value.Length == 0) continue;
                     result[key] = value;

@@ -73,16 +73,19 @@ public class PatchToolTabUI {
                     Space(20);
                     using (VerticalScope()) {
                         using (HorizontalScope()) {
-                            Label($"Current Patch targets bp: {BlueprintExtensions.GetTitle(CurrentState.Blueprint).Cyan()}({CurrentState.Blueprint.name ?? CurrentState.Blueprint.AssetGuid.ToString()}) and has {CurrentState.Operations.Count.ToString().Cyan()} operations.");
+                            Label("Current patch targets {0} ({1}) and has {2} operations.".FormatLocalized(
+                                BlueprintExtensions.GetTitle(CurrentState.Blueprint).Cyan(),
+                                CurrentState.Blueprint.name ?? CurrentState.Blueprint.AssetGuid.ToString(),
+                                CurrentState.Operations.Count.ToString().Cyan()));
                             Space(30);
                             using (VerticalScope()) {
                                 int count = 0;
                                 foreach (var op in CurrentState.Operations.ToList()) {
                                     count++;
                                     using (HorizontalScope()) {
-                                        Label($"Operation: {op.OperationType}", Width(200));
+                                        Label("Operation: {0}".FormatLocalized(op.OperationType), Width(200));
                                         Space(20);
-                                        Label($"Field: {op.FieldName}", Width(300));
+                                        Label("Field: {0}".FormatLocalized(op.FieldName), Width(300));
                                         Space(20);
                                         ReflectionTreeView.DetailToggle("Inspect".localize(), op, op, 0);
                                         Space(20);
@@ -342,7 +345,7 @@ public class PatchToolTabUI {
             Label("Unity Object".localize(), Width(300));
             Space(20);
             if (@object is Sprite sprite) {
-                ActionButton("Dump to ToyBox folder", () => {
+                ActionButton("Dump to ToyBox folder".localize(), () => {
                     var dumpDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
                     sprite.texture.SaveTextureToFile(Path.Combine(dumpDir, sprite.name + ".png"), -1, -1, MiscExtensions.SaveTextureFileFormat.PNG, 100, false);
                     try {
@@ -355,13 +358,13 @@ public class PatchToolTabUI {
                 state = false;
             }
             var label = (@object as BlueprintReferenceBase)?.Guid.ToString();
-            if (label.IsNullOrEmpty()) label = "Null or Empty Reference";
+            if (label.IsNullOrEmpty()) label = "Null or Empty Reference".localize();
             else {
                 var bp = (@object as BlueprintReferenceBase)?.GetBlueprint();
                 if (bp != null) {
                     label = BlueprintExtensions.GetTitle(bp) + $" ({label})";
                 } else {
-                    label = "Invalid Reference".Orange() + $" ({label})";
+                    label = "Invalid Reference".localize().Orange() + $" ({label})";
                 }
             }
             if (state) {
@@ -389,7 +392,7 @@ public class PatchToolTabUI {
                         }, t);
                     }
                 } else {
-                    Label("Non-Generic Reference. If you're seeing this please report to mod author!".Yellow().Bold());
+                    Label("Non-Generic Reference. If you're seeing this please report to mod author!".localize().Yellow().Bold());
                 }
             }
         } else if (primitiveTypes.Contains(type)) {
@@ -420,7 +423,7 @@ public class PatchToolTabUI {
                         result = parameters[1];
                     } else {
                         Space(20);
-                        Label($"Failed to parse value {tmp} to type {type.Name}".Orange());
+                        Label("Failed to parse value {0} to type {1}".FormatLocalized(tmp, type.Name).Orange());
                     }
                 }
                 if (result != null) {

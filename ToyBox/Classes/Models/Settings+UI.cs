@@ -75,14 +75,12 @@ namespace ToyBox {
                 () => {
                     if (Event.current.type != EventType.Repaint) {
                         uiCulture = CultureInfo.GetCultureInfo(Mod.ModKitSettings.uiCultureCode);
-                        cultures = CultureInfo.GetCultures(CultureTypes.AllCultures).OrderBy(ci => ci.DisplayName).ToList();
+                        IEnumerable<CultureInfo> available = CultureInfo.GetCultures(CultureTypes.AllCultures);
                         if (Main.Settings.onlyShowLanguagesWithFiles) {
-                            var languages = LocalizationManager.getLanguagesWithFile().ToHashSet();
-                            cultures = cultures
-                                       .Where(ci => languages.Contains(ci.Name))
-                                       .OrderBy(ci => ci.DisplayName).
-                                       ToList();
+                            var languages = LocalizationManager.getLanguagesWithFile();
+                            available = available.Where(ci => languages.Contains(ci.Name));
                         }
+                        cultures = available.OrderBy(ci => ci.DisplayName).ToList();
                     }
                     using (VerticalScope()) {
                         using (HorizontalScope()) {

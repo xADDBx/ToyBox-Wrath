@@ -41,6 +41,8 @@
 
 * (***Mathemecat***) Search 'n Pick and the Enchantment Editor use the game's localized blueprint names and descriptions where available. Enchantments can also be found by internal name or asset ID.
 
+* (***Mathemecat***) Add Simplified Chinese window and category captions. Pickers also accept the original technical names. Restart the game after changing language to refresh all windows.
+
 ### ToyBox Wrath - Ver 1.7.36 (built for 2.7.0w)
 * (***ADDB***) Fix "Open Player Chest" preventing dropping items from inventory after using it.
 

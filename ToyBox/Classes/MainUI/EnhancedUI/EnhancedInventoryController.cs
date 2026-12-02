@@ -1,5 +1,4 @@
 using Kingmaker;
-using Kingmaker.Blueprints.Root;
 using Kingmaker.UI;
 using Kingmaker.UI.Common;
 using Kingmaker.UI.MVVM._PCView.Loot;
@@ -8,6 +7,7 @@ using Kingmaker.UI.MVVM._PCView.Slots;
 using Kingmaker.UI.MVVM._PCView.Vendor;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ModKit;
 using UniRx;
 using UnityEngine;
@@ -29,7 +29,7 @@ namespace ToyBox {
 #if true
         public void Awake() {
             m_filter_block = transform.Find(PathToFilterBlock(Type));
-            m_search_bar = new SearchBar(m_filter_block, "Enter item name...");
+            m_search_bar = new SearchBar(m_filter_block, "Enter item name...".localize());
 
             m_search_bar.Dropdown.onValueChanged.AddListener(delegate {
                 UpdateDropdownIcon();
@@ -51,30 +51,9 @@ namespace ToyBox {
 #if true
             // Add options to the dropdown...
 
-            List<string> options = new List<string>();
-
-            foreach (FilterCategories flag in EnumHelper.ValidFilterCategories) {
-                if (Main.Settings.SearchFilterCategories.HasFlag(flag)) {
-                    (int idx, string text) = EnhancedInventory.FilterCategoryMap[flag];
-
-                    if (text == null) {
-                        // For whatever reason, the localization DB has the wrong info for some of these options... I suspect someone changed the enum order
-                        // around and these particular strings are not used anywhere.
-
-                        ItemsFilter.FilterType localization_enum = idx switch {
-                            (int)ItemsFilter.FilterType.Ingredients => ItemsFilter.FilterType.NonUsable,
-                            (int)ItemsFilter.FilterType.Usable => ItemsFilter.FilterType.Ingredients,
-                            (int)ItemsFilter.FilterType.NonUsable => ItemsFilter.FilterType.Usable,
-                            _ => (ItemsFilter.FilterType)idx
-                        };
-
-                        text = LocalizedTexts.Instance.ItemsFilter.GetText(localization_enum);
-                        EnhancedInventory.FilterCategoryMap[flag] = (idx, text);
-                    }
-
-                    options.Add(text);
-                }
-            }
+            var options = EnumHelper.ValidFilterCategories
+                .Where(flag => Main.Settings.SearchFilterCategories.HasFlag(flag))
+                .Select(flag => EnhancedInventory.FilterTitle(flag, legacySearch: true)).ToList();
 
             m_search_bar.Dropdown.AddOptions(options);
             m_search_bar.UpdatePlaceholder();

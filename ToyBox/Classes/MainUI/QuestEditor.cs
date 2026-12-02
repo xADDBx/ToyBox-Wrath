@@ -219,7 +219,7 @@ namespace ToyBox {
                             foreach (var location in locations) {
                                 var bp = location.GetBlueprint();
                                 if (bp != null)
-                                    ActionButton(RichText.Yellow(bp.name), () => Teleport.To(location));
+                                    ActionButton(RichText.Yellow(bp.GetDisplayName()), () => Teleport.To(location));
                             }
                         }
                     }
