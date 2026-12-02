@@ -228,10 +228,9 @@ namespace ModKit {
             return items[selectedIndex];
         }
 
-        // Scoped captions may differ from the category key or CLR type used for selection.
         private static bool MatchesPickerSearch<T>(T item, Func<T, string?> titler, string query) where T : class {
             var technical = item is Type type ? type.FullName : item as string;
-            return string.IsNullOrEmpty(query) || technical?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            return technical?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
                 titler(item)?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
@@ -261,11 +260,12 @@ namespace ModKit {
                     xCols == 1 ? options : new GUILayoutOption[] { Width(300) });
                 if (searchText?.Length > 0) {
                     var query = searchText;
-                    items = items.FindAll(item => MatchesPickerSearch(item, titler, query));
+                    items = items.Where(i => MatchesPickerSearch(i, titler, query)).ToList();
                 }
             }
             var selectedItemIndex = items.IndexOf(selected);
-            if (items.Count > 0) {
+            if (items.Count() > 0) {
+                var newSelected = selected;
                 var titles = items.Select(i => titler(i));
                 var hasUnselectedTitle = unselectedTitle != null;
                 if (hasUnselectedTitle) {
@@ -366,7 +366,9 @@ namespace ModKit {
             using (VerticalScope(GUI.skin.box)) {
                 10.space();
                 if (items != null) {
-                    var fittingItems = string.IsNullOrEmpty(text) ? items : items.FindAll(item => MatchesPickerSearch(item, titler, text));
+                    var fittingItems = string.IsNullOrEmpty(text) ? items : items.FindAll(i => MatchesPickerSearch(i, titler, text));
+                    var itemCount = fittingItems.Count;
+                    var totalPages = (int)Math.Ceiling((double)itemCount / pageSize);
                     using (HorizontalScope()) {
                         Label("Limit".localize(), ExpandWidth(false));
                         ActionIntTextField(ref pageSize, "Search Limit".localize(), null, null, 80.width());
@@ -377,7 +379,6 @@ namespace ModKit {
                         } else if (pageSize > 1000) {
                             pageSize = 1000;
                         }
-                        var totalPages = Math.Max(1, (int)Math.Ceiling((double)fittingItems.Count / pageSize));
                         if (currentPage > totalPages || currentPage < 1) currentPage = 1;
                         string pageLabel = "Page: ".localize().Orange() + currentPage.ToString().Cyan() + " / " + totalPages.ToString().Cyan();
                         Label(pageLabel, ExpandWidth(false));
@@ -400,10 +401,10 @@ namespace ModKit {
                         }, AutoWidth());
                         currentPage = maybeNewPage;
                     }
-                    var offset = (currentPage - 1) * pageSize;
-                    var page = fittingItems.Count <= pageSize ? fittingItems :
-                        fittingItems.GetRange(offset, Math.Min(pageSize, fittingItems.Count - offset));
-                    return VPicker(title, ref selected, page, unselectedTitle, titler, ref searchText, options);
+                    var offset = Math.Min(itemCount, (currentPage - 1) * pageSize);
+                    var limit = Math.Min(pageSize, Math.Max(itemCount, itemCount - pageSize));
+                    var empty = string.Empty;
+                    return VPicker(title, ref selected, fittingItems.Skip(offset).Take(limit).ToList(), unselectedTitle, titler, ref searchText, options);
                 } else {
                     return VPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, options);
                 }

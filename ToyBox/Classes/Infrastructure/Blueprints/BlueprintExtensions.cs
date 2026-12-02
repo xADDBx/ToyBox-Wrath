@@ -27,11 +27,10 @@ namespace ToyBox {
     public static partial class BlueprintExtensions {
         public static Settings Settings => Main.Settings;
 
-        private static volatile ConditionalWeakTable<SimpleBlueprint, List<string>> _cachedCollationNames = new();
+        private static ConditionalWeakTable<SimpleBlueprint, List<string>> _cachedCollationNames = new();
         private static readonly ConcurrentDictionary<BlueprintGuid, byte> BadList = new();
         public static void ResetCollationCache() {
             _cachedCollationNames = new();
-            BadList.Clear();
             ClearNameCaches();
             descriptions = new();
         }

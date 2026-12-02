@@ -93,14 +93,13 @@ public class AddItemState {
     }
     public void AddItemGUI() {
         using (VerticalScope()) {
-            ToAddBrowser.OnGUI(allowedTypes[ElementType] ?? compatibleTypes[ElementType], () => compatibleTypes[ElementType], d => d,
-                t => $"{PatchToolText.TypeCaption(t)} {t}", t => [$"{t.ToString()} {t.Name}"], null,
+            ToAddBrowser.OnGUI(allowedTypes[ElementType] ?? compatibleTypes[ElementType], () => compatibleTypes[ElementType], d => d, t => $"{t.ToString()}", t => [$"{t.ToString()} {t.Name}"], null,
                 (type, maybeType) => {
                     string generics = "";
                     if (type.IsGenericType) {
-                        generics = type.GetGenericArguments().Select(PatchToolText.TypeCaption).ToContentString().Replace("\"", "");
+                        generics = type.GetGenericArguments().Select(t => t.Name).ToContentString().Replace("\"", "");
                     }
-                    Label($"{PatchToolText.TypeCaption(type)}{generics}", Width(500));
+                    Label($"{type.Name}{generics}", Width(500));
                     Space(200);
                     ActionButton("Add as new entry".localize(), () => {
                         Confirm(type);

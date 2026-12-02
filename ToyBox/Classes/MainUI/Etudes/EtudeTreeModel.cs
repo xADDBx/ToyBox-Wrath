@@ -19,30 +19,9 @@ namespace ToyBox {
         public Dictionary<BlueprintGuid, ConflictingGroupIdReferences> conflictingGroups = new();
 
         public Dictionary<string, string> commentTranslations;
-        private readonly Dictionary<string, string?> commentsByNormalizedKey = new(StringComparer.Ordinal);
-
         private EtudesTreeModel() {
             commentTranslations = Utils.ReadTranslations();
-            foreach (var pair in commentTranslations) {
-                if (!pair.Key.Contains("\n") && !pair.Key.Contains("\r")) continue;
-                var key = NormalizeCommentKey(pair.Key);
-                // Distinct exact keys may have different translations. Only exact lookup is safe then.
-                if (commentsByNormalizedKey.TryGetValue(key, out var existing) && existing != pair.Value)
-                    commentsByNormalizedKey[key] = null;
-                else
-                    commentsByNormalizedKey[key] = pair.Value;
-            }
             Mod.Debug($"loaded {commentTranslations.Count} key/value pairs");
-        }
-
-        private static string NormalizeCommentKey(string key) => key.Replace("\r\n", "\n").Replace('\r', '\n');
-
-        private string TranslateComment(string comment) {
-            if (string.IsNullOrWhiteSpace(comment)) return comment;
-            var key = comment.Trim();
-            if (commentTranslations.TryGetValue(key, out var translation)) return translation;
-            return commentsByNormalizedKey.TryGetValue(NormalizeCommentKey(key), out var fallback) && fallback != null
-                ? fallback : comment;
         }
 
         private static EtudesTreeModel _instance;
@@ -164,9 +143,15 @@ namespace ToyBox {
                 ParentId = blueprintEtude.Parent?.Get()?.AssetGuid ?? BlueprintGuid.Empty,
                 AllowActionStart = blueprintEtude.AllowActionStart,
                 CompleteParent = blueprintEtude.CompletesParent,
-                Comment = TranslateComment(blueprintEtude.Comment),
+                Comment = blueprintEtude.Comment,
                 Priority = blueprintEtude.Priority
             };
+
+            if (etudeInfo?.Comment?.Length > 0) {
+                if (commentTranslations.TryGetValue(Utils.CommentKey(etudeInfo.Comment), out var translatedComment)) {
+                    etudeInfo.Comment = translatedComment;
+                }
+            }
 
             foreach (var conflictingGroup in blueprintEtude.ConflictingGroups) {
                 var conflictingGroupBlueprint = conflictingGroup.GetBlueprint();

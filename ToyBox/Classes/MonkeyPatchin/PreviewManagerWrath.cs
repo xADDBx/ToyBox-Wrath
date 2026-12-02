@@ -161,8 +161,6 @@ namespace ToyBox {
                     }
                 } else
                         if (cueBase is BlueprintCheck check) {
-                    cueResults.Add(new Tuple<BlueprintCueBase, int, GameAction[], AlignmentShift>(
-                        check, currentDepth, Array.Empty<GameAction>(), null));
                     toCheck.Enqueue(new Tuple<BlueprintCueBase, int>(check.Success, currentDepth + 1));
                     toCheck.Enqueue(new Tuple<BlueprintCueBase, int>(check.Fail, currentDepth + 1));
                 } else
@@ -234,7 +232,7 @@ namespace ToyBox {
             }
             if (alignment != null && alignment.Value > 0) {
                 text += " \n<size=75%>[AlignmentShift {0} by {1} - {2}]</size>"
-                    .FormatLocalized(AlignmentDirectionCaption(alignment.Direction), alignment.Value, alignment.Description);
+                    .FormatLocalized(UIUtility.GetAlignmentShiftDirectionText(alignment.Direction), alignment.Value, alignment.Description);
             }
             return text;
         }
@@ -258,41 +256,15 @@ namespace ToyBox {
                 }
                 if (alignment != null && alignment.Value > 0) {
                     line.Add("AlignmentShift({0}, {1}, {2})".FormatLocalized(
-                        AlignmentDirectionCaption(alignment.Direction), alignment.Value, alignment.Description));
+                        UIUtility.GetAlignmentShiftDirectionText(alignment.Direction), alignment.Value, alignment.Description));
                 }
                 if (cue is BlueprintCheck check) {
-                    var hidden = $"ToyBox.Preview.Hidden.{check.Hidden}".localize(check.Hidden.ToString());
-                    var stat = Game.Instance?.BlueprintRoot?.LocalizedTexts?.Stats?.GetText(check.Type)?.ToString();
-                    var statKey = check.Type.ToString();
-                    // A future check can run after actions that change its condition-based modifiers.
-                    var format = check.DCModifiers?.Any() == true
-                        ? "Check({0}, base DC {1}, hidden {2})"
-                        : "Check({0}, DC {1}, hidden {2})";
-                    line.Add(format.FormatLocalized(
-                        BlueprintExtensions.HasUsableGameText(stat) ? stat : statKey.localize(statKey), check.DC, hidden));
+                    line.Add($"Check({check.Type}, DC {check.DC}, hidden {check.Hidden})");
                 }
                 if (line.Count > 0) results.Add($"{depth}: {line.Join()}");
             }
             if (results.Count > 0) text += $" \v<size=75%>[{results.Join()}]</size>";
             return text;
-        }
-
-        private static string AlignmentDirectionCaption(AlignmentShiftDirection direction) {
-            var key = direction.ToString();
-            var alignment = Game.Instance?.BlueprintRoot?.LocalizedTexts?.UserInterfacesText?.Alignment;
-            var text = alignment == null || !Enum.IsDefined(typeof(AlignmentShiftDirection), direction)
-                ? null : UIUtility.GetAlignmentShiftDirectionText(direction)?.ToString();
-            return BlueprintExtensions.HasUsableGameText(text) ? text : key.localize(key);
-        }
-
-        internal static string AlignmentMaskCaption(AlignmentMaskType mask) {
-            return string.Join(", ", mask.ToString().Split(',').Select(part => {
-                var key = part.Trim();
-                return Enum.TryParse<AlignmentShiftDirection>(key, out var direction) &&
-                       Enum.IsDefined(typeof(AlignmentShiftDirection), key)
-                    ? AlignmentDirectionCaption(direction)
-                    : key.localize(key);
-            }));
         }
 
         [HarmonyPatch(typeof(UIConsts), nameof(UIConsts.GetAnswerString))]
@@ -392,7 +364,7 @@ namespace ToyBox {
                         solutionText.text += "<size=50%>\n<size=75%>";
                         var leaderName = $"ToyBox.Crusade.Leader.{bestLeader}".localize(bestLeader.ToString());
                         solutionText.text += "Best Result: Leader ".localize() + leaderName
-                            + " - Alignment ".localize() + AlignmentMaskCaption(bestAlignment) + "\n";
+                            + " - Alignment ".localize() + UIUtility.GetAlignmentText(bestAlignment, addLineBreaks: false) + "\n";
 #if false
                         if (bestLeader == leader.Type && (leaderAlignmentMask & bestAlignment) != AlignmentMaskType.None) {
                             solutionText.text += "<color=#308014>";
@@ -428,7 +400,7 @@ namespace ToyBox {
                     if (Main.Settings.previewRandomEncounters) {
                         var blueprint = encounter.Blueprint;
                         var type = $"ToyBox.Encounter.Type.{blueprint.Type}".localize(blueprint.Type.ToString());
-                        var text = "\n<size=70%>Name: {0}\nType: {1}\nAvoidance DC: {2}</size>"
+                        var text = "\n<size=70%>Name: {0}\nType: {1}\nCR: {2}</size>"
                             .FormatLocalized(blueprint.Name, type, blueprint.AvoidDC);
                         m_DescriptionRef(__instance).text += text;
                     }

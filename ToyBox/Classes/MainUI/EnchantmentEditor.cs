@@ -112,7 +112,7 @@ namespace ToyBox.classes.MainUI {
                         Mod.Debug($"collationKey: {EnchantmentBrowser.collationKey}");
                     }
                 }
-                var itemFile = ItemTypeNames[selectedItemType] + ".json";
+                var itemTypeName = ItemTypeNames[selectedItemType];
                 remainingWidth -= 250;
                 Space(10);
                 // Second column - Item Selection Grid
@@ -161,9 +161,9 @@ namespace ToyBox.classes.MainUI {
                         10.space();
                         Toggle("Ratings".localize(), ref Settings.showRatingForEnchantmentInventoryItems, 147.width());
                         10.space();
-                        ActionButton("Export".localize(), () => inventory.Export(itemFile), 100.width());
+                        ActionButton("Export".localize(), () => inventory.Export(itemTypeName + ".json"), 100.width());
                         ActionButton("Import".localize(), () => {
-                            Game.Instance.Player.Inventory.Import(itemFile);
+                            Game.Instance.Player.Inventory.Import(itemTypeName + ".json");
                             UpdateItems();
                         }, 100.width());
                     }

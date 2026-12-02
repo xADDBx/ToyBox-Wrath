@@ -107,17 +107,21 @@ namespace ToyBox {
                 //Main.Log($"prog: {progression}");
                 // get nodes (features / race)
                 foreach (var feature in progression.Features.Enumerable) {
+                    var name = feature.Name;
+                    if (!BlueprintExtensions.HasUsableGameText(name))
+                        name = feature.Blueprint.GetDisplayName();
+                    //Main.Log($"feature: {name}");
                     var source = feature.m_Source;
                     //Main.Log($"source: {source}");
                     if (feature.Blueprint is BlueprintParametrizedFeature)
-                        parametrizedNodes.Add(new FeatureNode(feature.SourceLevel, feature.Blueprint, source, feature));
+                        parametrizedNodes.Add(new FeatureNode(name, feature.SourceLevel, feature.Blueprint, source));
                     else
-                        normalNodes.Add(feature.Blueprint, new FeatureNode(feature.SourceLevel, feature.Blueprint, source, feature));
+                        normalNodes.Add(feature.Blueprint, new FeatureNode(name, feature.SourceLevel, feature.Blueprint, source));
                 }
 
                 // get nodes (classes)
                 foreach (var characterClass in progression.Classes.Select(item => item.CharacterClass)) {
-                    normalNodes.Add(characterClass, new FeatureNode(0, characterClass, null));
+                    normalNodes.Add(characterClass, new FeatureNode(characterClass.GetDisplayName(), 0, characterClass, null));
                 }
 
                 // set source selection
@@ -138,7 +142,7 @@ namespace ToyBox {
                             } else {
                                 // missing child
                                 normalNodes.Add(feature,
-                                    new FeatureNode(level, feature, selection.Blueprint) { IsMissing = true });
+                                    new FeatureNode(feature.GetDisplayName(), level, feature, selection.Blueprint) { IsMissing = true });
                             }
                         }
                     }
@@ -152,7 +156,7 @@ namespace ToyBox {
                         parent.ChildNodes.Add(node);
                     } else {
                         // missing parent
-                        parent = new FeatureNode(0, node.Source, null) { IsMissing = true };
+                        parent = new FeatureNode(node.Source.GetDisplayName(), 0, node.Source, null) { IsMissing = true };
                         parent.ChildNodes.Add(node);
                         normalNodes.Add(parent.Blueprint, parent);
                         RootNodes.Add(parent);
@@ -164,21 +168,15 @@ namespace ToyBox {
                 internal bool IsMissing;
                 internal BlueprintScriptableObject Source;
 
-                private readonly Feature feature;
-                public string Name {
-                    get {
-                        var name = feature?.Name;
-                        return BlueprintExtensions.HasUsableGameText(name) ? name : Blueprint.GetDisplayName();
-                    }
-                }
+                public readonly string Name;
                 public int Level;
                 public readonly BlueprintScriptableObject Blueprint;
                 public readonly List<FeatureNode> ChildNodes = new();
 
                 public ToggleState Expanded;
 
-                internal FeatureNode(int level, BlueprintScriptableObject blueprint, BlueprintScriptableObject source, Feature feature = null) {
-                    this.feature = feature;
+                internal FeatureNode(string name, int level, BlueprintScriptableObject blueprint, BlueprintScriptableObject source) {
+                    Name = name;
                     Level = level;
                     Blueprint = blueprint;
                     Source = source;

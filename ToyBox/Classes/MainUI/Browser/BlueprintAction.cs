@@ -76,18 +76,16 @@ namespace ToyBox {
             actionsForType[type] = list.ToArray();
         }
 
-        public string? Key { get; private set; }
-        public string? name {
-            get => Key?.localize();
-            protected set => Key = value;
-        }
+        public string? Key { get; }
+        public string? name { get; protected set; }
 
         public Perform action;
 
         public CanPerform canPerform;
 
         protected BlueprintAction(string? name, bool isRepeatable) {
-            this.name = name;
+            Key = name;
+            this.name = name?.localize();
             this.isRepeatable = isRepeatable;
         }
 
