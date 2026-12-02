@@ -343,9 +343,9 @@ namespace ToyBox {
                                 int lockIndex = actions.FindIndex(action => action.Key == "Lock");
                                 string title;
                                 if (removeIndex > -1 || lockIndex > -1) {
-                                    title = GetTitle(bp, CyanTitle);
+                                    title = GetTitle(bp, name => name.Cyan().Bold());
                                 } else {
-                                    title = GetTitle(bp, OrangeTitle);
+                                    title = GetTitle(bp, name => name.Orange().Bold());
                                 }
                                 titleWidth = (remainingWidth / (IsWide ? 3 : 4));
                                 var text = title.MarkedSubstring(Settings.searchText);

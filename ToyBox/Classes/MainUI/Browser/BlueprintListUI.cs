@@ -37,7 +37,7 @@ namespace ToyBox {
             NavigateTo? navigateTo = null
         ) {
             List<Action> todo = new();
-            titleFormatter ??= OrangeTitle;
+            titleFormatter ??= name => name.Orange().Bold();
             if (remainingWidth == 0) remainingWidth = ummWidth - indent;
             var index = 0;
             IEnumerable<SimpleBlueprint> simpleBlueprints = blueprints.ToList();
@@ -82,7 +82,7 @@ namespace ToyBox {
                         .Where(action => action.canPerform(blueprint, unit));
                     var actionKeys = actions.Select(a => a.Key);
                     var title = GetTitle(blueprint, actionKeys.Contains("Remove") || actionKeys.Contains("Lock")
-                        ? CyanTitle : titleFormatter);
+                        ? name => name.Cyan().Bold() : titleFormatter);
                     titleWidth = (remainingWidth / (IsWide ? 3 : 4)) - indent;
                     Label(title.MarkedSubstring(Settings.searchText), Width(titleWidth));
                     remWidth -= titleWidth;
