@@ -144,7 +144,10 @@ namespace ToyBox {
                                 bool needsReload = false;
                                 Toggle("Show GUIDs".localize(), ref Main.Settings.showAssetIDs);
                                 20.space();
-                                needsReload |= Toggle("Show Internal Names".localize(), ref Settings.showDisplayAndInternalNames);
+                                if (Toggle("Show Internal Names".localize(), ref Settings.showDisplayAndInternalNames)) {
+                                    BlueprintExtensions.ClearNameCaches();
+                                    needsReload = true;
+                                }
                                 20.space();
                                 // Toggle("Show Inspector", ref Settings.factEditorShowInspector);
                                 // 20.space();
@@ -218,8 +221,10 @@ namespace ToyBox {
                     using (HorizontalScope()) {
                         Toggle("Show GUIDs".localize(), ref Main.Settings.showAssetIDs, 150.width());
                         20.space();
-                        if (Toggle("Show Internal Names".localize(), ref Settings.showDisplayAndInternalNames, 200.width()))
+                        if (Toggle("Show Internal Names".localize(), ref Settings.showDisplayAndInternalNames, 200.width())) {
+                            BlueprintExtensions.ClearNameCaches();
                             spellbookBrowser.ResetSearch();
+                        }
                         20.space();
                         //                                Toggle("Show Inspector", ref Settings.factEditorShowInspector, 150.width());
                         //                                20.space();

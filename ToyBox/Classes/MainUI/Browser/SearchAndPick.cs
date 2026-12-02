@@ -272,7 +272,7 @@ namespace ToyBox {
                             }
                         }
                     }
-                    SearchAndPickBrowser.OnGUI(bps, () => bps, bp => bp, bp => GetSearchKey(bp) + (Settings.searchDescriptions ? bp.GetDescription() : ""), bp => new[] { GetSortKey(bp) },
+                    SearchAndPickBrowser.OnGUI(bps, () => bps, bp => bp, bp => GetSearchKey(bp, true) + (Settings.searchDescriptions ? " " + bp.GetDescription() : ""), bp => new[] { GetSortKey(bp) },
                         () => {
                             using (VerticalScope()) {
                                 using (HorizontalScope()) {
@@ -299,12 +299,14 @@ namespace ToyBox {
                                     25.space();
                                     Toggle("Elements".localize(), ref Settings.showElements, AutoWidth());
                                     25.space();
-                                    if (Toggle("Show Display & Internal Names".localize(), ref Settings.showDisplayAndInternalNames, AutoWidth())) SearchAndPickBrowser.ReloadData();
+                                    if (Toggle("Show Display & Internal Names".localize(), ref Settings.showDisplayAndInternalNames, AutoWidth())) {
+                                        BlueprintExtensions.ClearNameCaches();
+                                        SearchAndPickBrowser.ReloadData();
+                                    }
                                 }
                             }
                         },
                         (bp, maybeBP) => {
-                            GetTitle(bp);
                             Func<string, string> titleFormatter = (t) => RichText.Bold(RichText.Orange(t));
                             if (remainingWidth == 0) remainingWidth = ummWidth;
                             var description = bp.GetDescription().MarkedSubstring(Settings.searchText);
@@ -337,9 +339,9 @@ namespace ToyBox {
                                 // var removeIndex = titles.IndexOf("Remove".localize());
                                 // var lockIndex = titles.IndexOf("Lock".localize());
                                 if (removeIndex > -1 || lockIndex > -1) {
-                                    title = GetTitle(bp, name => RichText.Bold(RichText.Cyan(name)));
+                                    title = GetTitle(bp, name => name.Cyan().Bold());
                                 } else {
-                                    title = GetTitle(bp, name => RichText.Bold(RichText.Orange(name)));
+                                    title = GetTitle(bp, name => name.Orange().Bold());
                                 }
                                 titleWidth = (remainingWidth / (IsWide ? 3 : 4));
                                 var text = title.MarkedSubstring(Settings.searchText);
