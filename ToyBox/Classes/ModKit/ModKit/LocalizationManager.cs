@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 
@@ -14,7 +15,7 @@ namespace ModKit {
 
         public string HomePage { get; set; }
 
-        public SortedDictionary<string, string> Strings { get; set; }
+        public SortedDictionary<string, string> Strings { get; set; } = new(StringComparer.Ordinal);
 
         public static Language Deserialize(string pathToFile) {
             Language loadedLanguage;
@@ -34,31 +35,21 @@ namespace ModKit {
         private static string _fileEnding = ".json";
         private static Language _localDefault;
         private static Language _local;
-        private static bool IsDefault;
+        // Searches read the loaded dictionaries. Newly discovered keys are merged only into the export.
+        private static readonly ConcurrentDictionary<string, byte> MissingKeys = new(StringComparer.Ordinal);
         internal static bool isEnabled = false;
         public static string FilePath { get; private set; }
 
         public static void Enable() {
             try {
-                isEnabled = true;
-                IsDefault = true;
+                isEnabled = false;
+                MissingKeys.Clear();
+                _localFolderPath = Path.Combine(Mod.modEntry.Path, "Localization");
+                FilePath = Path.Combine(_localFolderPath, "en");
+                _localDefault = Import() ?? new Language();
                 _local = null;
-                _localDefault = null;
-                var separator = Path.DirectorySeparatorChar;
-                _localFolderPath = Mod.modEntry.Path + "Localization" + separator;
-                FilePath = _localFolderPath + "en";
-                _localDefault = Import();
-                if (_localDefault == null) {
-                    _localDefault = new();
-                    _localDefault.Strings = new();
-                }
-                var chosenLangauge = Mod.ModKitSettings.uiCultureCode;
-                FilePath = _localFolderPath + chosenLangauge;
-                if (chosenLangauge != "en") {
-                    _local = Import();
-                    IsDefault = _local == null;
-                }
-
+                Update();
+                isEnabled = true;
             } catch (Exception ex) {
                 Mod.Error("Could not load localization files!");
                 Mod.Warn(ex.ToString());
@@ -66,38 +57,36 @@ namespace ModKit {
         }
         public static void Update() {
             var locale = Mod.ModKitSettings.uiCultureCode;
-            if (Mod.ModKitSettings.uiCultureCode == "en") {
-                FilePath = _localFolderPath + "en";
-                IsDefault = true;
-                _local = null;
-            } else {
-                if (!(_local?.LanguageCode == locale)) {
-                    FilePath = _localFolderPath + Mod.ModKitSettings.uiCultureCode;
-                    _local = Import();
-                    IsDefault = _local == null;
-                }
+            FilePath = Path.Combine(_localFolderPath, locale);
+            if (locale == "en") _local = null;
+            else if (_local?.LanguageCode != locale) _local = Import();
+        }
+
+        public static string localize(this string key) => key.localize(null);
+
+        internal static string localize(this string key, string? fallback) {
+            if (!isEnabled || string.IsNullOrWhiteSpace(key)) return fallback ?? key;
+            if (_local?.Strings.TryGetValue(key, out var selected) == true && !string.IsNullOrWhiteSpace(selected)) return selected;
+            if (_localDefault.Strings.TryGetValue(key, out var english) && !string.IsNullOrWhiteSpace(english)) return english;
+            if (fallback == null) MissingKeys.TryAdd(key, 0);
+            return fallback ?? key;
+        }
+
+        // Only English-registered GUID fields can supply a missing native text.
+        internal static string GetBlueprintTranslation(string key, Func<string, bool> usable) {
+            if (!isEnabled || !_localDefault.Strings.TryGetValue(key, out var english) || english == key || !usable(english)) return null;
+            return _local?.Strings.TryGetValue(key, out var selected) == true && selected != key && usable(selected)
+                ? selected : english;
+        }
+
+        internal static string FormatLocalized(this string source, params object[] values) {
+            try {
+                return string.Format(source.localize(), values);
+            } catch (FormatException) {
+                return string.Format(source, values);
             }
         }
 
-        public static string localize(this string key) {
-            if (string.IsNullOrEmpty(key) || !isEnabled) return key;
-            else {
-                string localizedString = null;
-                if (!IsDefault) {
-                    if (!(_local?.Strings.TryGetValue(key, out localizedString)) ?? true) {
-                        _local?.Strings.Add(key, "");
-                        Mod.Debug($"Unlocalized Key: '{key.Orange().Bold()}' in current locale: " + key);
-                    }
-                }
-                if (IsDefault || localizedString == "") {
-                    if (!(_localDefault?.Strings.TryGetValue(key, out localizedString)) ?? true) {
-                        _localDefault?.Strings.Add(key, key);
-                        Mod.Warn($"Unlocalized Key: '{key.Orange().Bold()}' in default locale");
-                    }
-                }
-                return localizedString != null ? localizedString : key;
-            }
-        }
         public static Language Import(Action<Exception> onError = null) {
             try {
                 if (File.Exists(FilePath + _fileEnding)) {
@@ -105,14 +94,15 @@ namespace ModKit {
                     lang = Language.Deserialize(FilePath + _fileEnding);
                     return lang;
                 } // If default is missing recreate empty default
-                else if (FilePath.ToLower().EndsWith("en")) {
+                else if (Path.GetFileName(FilePath) == "en") {
                     Language lang = new();
-                    lang.Strings = new();
                     lang.LanguageCode = "en";
                     lang.Version = Mod.modEntry.Version.ToString();
                     lang.Contributors = "The ToyBox Team";
                     lang.HomePage = "https://github.com/cabarius/ToyBox/";
+                    Directory.CreateDirectory(_localFolderPath);
                     Language.Serialize(lang, FilePath + _fileEnding);
+                    return lang;
                 }
             } catch (Exception e) {
                 if (onError != null) {
@@ -128,12 +118,8 @@ namespace ModKit {
         public static HashSet<string> getLanguagesWithFile() {
             if (!_cacheFiles) {
                 if (Directory.Exists(_localFolderPath)) {
-                    foreach (var file in Directory.GetFiles(_localFolderPath)) {
-                        var parts = file.Split(Path.DirectorySeparatorChar).Last().Split('.');
-                        if (parts[1] == "json") {
-                            _LanguageCache.Add(parts[0]);
-                        }
-                    }
+                    foreach (var file in Directory.EnumerateFiles(_localFolderPath, "*.json"))
+                        _LanguageCache.Add(Path.GetFileNameWithoutExtension(file));
                 }
                 _cacheFiles = true;
             }
@@ -142,36 +128,23 @@ namespace ModKit {
 
         public static bool Export(Action<Exception> onError = null) {
             try {
-                if (!Directory.Exists(_localFolderPath)) {
-                    Directory.CreateDirectory(_localFolderPath);
+                var locale = Mod.ModKitSettings.uiCultureCode;
+                var source = locale == "en" ? _localDefault : _local;
+                var toSerialize = new Language { Contributors = source?.Contributors };
+                if (source != null) {
+                    foreach (var pair in source.Strings) toSerialize.Strings.Add(pair.Key, pair.Value);
                 }
-                if (File.Exists(FilePath + _fileEnding)) {
-                    File.Delete(FilePath + _fileEnding);
-                } else {
-                    _LanguageCache.Add(Mod.ModKitSettings.uiCultureCode);
-                }
-                var toSerialize = Mod.ModKitSettings.uiCultureCode == "en" ? _localDefault : _local;
-                if (toSerialize == null) {
-                    toSerialize = new();
-                    toSerialize.Strings = new();
-                    foreach (var k in _localDefault.Strings.Keys) {
-                        toSerialize.Strings.Add(k, "");
-                    }
-                } else {
-                    var notToSerialize = Mod.ModKitSettings.uiCultureCode == "en" ? _local : _localDefault;
-                    if (notToSerialize != null) {
-                        foreach (var k in notToSerialize.Strings.Keys) {
-                            if (!toSerialize.Strings.ContainsKey(k)) {
-                                toSerialize.Strings.Add(k, "");
-                            }
-                        }
-                    }
-                }
+                foreach (var key in _localDefault.Strings.Keys)
+                    if (!toSerialize.Strings.ContainsKey(key)) toSerialize.Strings.Add(key, "");
+                foreach (var key in MissingKeys.Keys)
+                    if (!toSerialize.Strings.ContainsKey(key)) toSerialize.Strings.Add(key, locale == "en" ? key : "");
+                Directory.CreateDirectory(_localFolderPath);
                 toSerialize.LanguageCode = Mod.ModKitSettings.uiCultureCode;
                 toSerialize.Version = Mod.modEntry.Version.ToString();
                 if (string.IsNullOrEmpty(toSerialize.Contributors)) toSerialize.Contributors = "The ToyBox Team";
                 toSerialize.HomePage = "https://github.com/cabarius/ToyBox/";
                 Language.Serialize(toSerialize, FilePath + _fileEnding);
+                _LanguageCache.Add(locale);
                 return true;
             } catch (Exception e) {
                 if (onError != null) {

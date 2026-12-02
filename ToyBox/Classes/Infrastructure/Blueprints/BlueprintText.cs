@@ -1,13 +1,17 @@
 // Copyright (c) ToyBox contributors - License: MIT
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
+using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.Blueprints.Items;
 using Kingmaker.Blueprints.Items.Ecnchantments;
 using Kingmaker.Blueprints.Items.Armors;
 using Kingmaker.Blueprints.Quests;
 using Kingmaker.Globalmap.Blueprints;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UI;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
 using ModKit;
 using System;
 using System.Collections.Concurrent;
@@ -19,9 +23,9 @@ namespace ToyBox {
         private static readonly BlueprintGuid KissOfVampire = BlueprintGuid.Parse("67bc5a6205dc3c2429bad2a038c61b95");
         private static readonly BlueprintGuid BrokenGreatsword = BlueprintGuid.Parse("b60252a8ae028ba498340199f48ead67");
         private static readonly BlueprintGuid ReforgedGreatsword = BlueprintGuid.Parse("fb379e61500421143b52c739823b4082");
-        private static bool CanCacheText => GameText.CurrentPack != null;
+        private static bool CanCacheText => GameText.CurrentPack != null && ModKit.LocalizationManager.isEnabled;
         private static ConcurrentDictionary<SimpleBlueprint, BlueprintName> names = new();
-        private static ConcurrentDictionary<SimpleBlueprint, string> descriptions = new();
+        private static ConcurrentDictionary<(SimpleBlueprint blueprint, bool flavor), string> descriptions = new();
 
         public static void ClearNameCaches() => names = new();
 
@@ -49,6 +53,11 @@ namespace ToyBox {
             internal BlueprintName(SimpleBlueprint bp, string source) {
                 var plain = VisibleGameText(source);
                 HasDisplay = IsUsableVisibleText(plain);
+                if (!HasDisplay && GetSupplementalBlueprintText(bp, "Name") is string supplement) {
+                    source = supplement;
+                    plain = VisibleGameText(source);
+                    HasDisplay = true;
+                }
                 Display = HasDisplay ? source : bp.name ?? "";
                 Plain = HasDisplay ? plain : VisibleGameText(Display);
             }
@@ -83,6 +92,23 @@ namespace ToyBox {
         public static string GetSortKey(SimpleBlueprint blueprint) => blueprint == null ? "" : GetName(blueprint).Sort(blueprint);
         public static string GetSearchKey(SimpleBlueprint blueprint, bool forceDisplayInternalName = false) => blueprint == null ? "" :
             GetName(blueprint).Search(blueprint, forceDisplayInternalName || Settings.showDisplayAndInternalNames || blueprint is BlueprintSpellbook);
+
+        private static string? GetSupplementalBlueprintText(SimpleBlueprint bp, string field) {
+            if (!CanCacheText) return null;
+            var scope = bp switch {
+                BlueprintItemEnchantment => "Enchantment",
+                BlueprintAbilityResource => "Resource",
+                BlueprintRace => field == "Name" ? "Race" : null,
+                BlueprintBuff => "Buff",
+                BlueprintFeature => "Feature",
+                BlueprintAbility or BlueprintActivatableAbility => "Ability",
+                BlueprintItem => "Item",
+                _ => null
+            };
+            return scope == null ? null : ModKit.LocalizationManager.GetBlueprintTranslation(
+                $"ToyBox.{scope}.{field}.{bp.AssetGuid}", HasUsableGameText);
+        }
+        internal static string? GetItemFlavorText(this BlueprintItem item) => GetDetailText(item, flavor: true);
 
         // Game templates are evaluated on the Unity thread. Check the native string before
         // stripping tags or selecting a fallback, so an unexpanded worker read cannot prime the cache.
@@ -150,16 +176,21 @@ namespace ToyBox {
             _ => null
         };
 
-        internal static string GetBlueprintDescription(SimpleBlueprint bp) {
+        internal static string GetBlueprintDescription(SimpleBlueprint bp) => GetDetailText(bp, flavor: false);
+
+        // Both fields return plain text and are cached independently.
+        private static string GetDetailText(SimpleBlueprint bp, bool flavor) {
             if (bp == null) return "";
             var cache = descriptions;
             var ready = CanCacheText;
-            if (ready && cache.TryGetValue(bp, out var previous)) return previous;
+            var key = (bp, flavor);
+            if (ready && cache.TryGetValue(key, out var previous)) return previous;
 
-            var source = ReadNativeDescription(bp);
+            var source = flavor && bp is BlueprintItem item ? item.FlavorText : ReadNativeDescription(bp);
             var visible = VisibleGameText(source);
-            var value = IsUsableVisibleText(visible) ? visible : source == null ? null : "";
-            if (ready && CanStoreText(source)) cache.TryAdd(bp, value);
+            var value = IsUsableVisibleText(visible) ? visible :
+                VisibleGameText(GetSupplementalBlueprintText(bp, flavor ? "FlavorText" : "Description")) ?? (source == null ? null : "");
+            if (ready && CanStoreText(source)) cache.TryAdd(key, value);
             return value;
         }
     }

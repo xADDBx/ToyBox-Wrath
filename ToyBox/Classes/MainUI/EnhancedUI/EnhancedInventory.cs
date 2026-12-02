@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using Kingmaker;
 using Kingmaker.PubSubSystem;
 using Kingmaker.UI.Common;
 using Kingmaker.UnitLogic.Abilities;
@@ -20,7 +21,7 @@ namespace ToyBox {
         public static Settings Settings => Main.Settings;
         private static OnAreaLoad m_area_load_handler;
 
-        public static readonly Dictionary<ItemSortCategories, (int index, string title)> SorterCategoryMap = new Dictionary<ItemSortCategories, (int index, string title)> {
+        public static readonly Dictionary<ItemSortCategories, (int index, string titleKey)> SorterCategoryMap = new Dictionary<ItemSortCategories, (int index, string titleKey)> {
             [ItemSortCategories.NotSorted] = ((int)ItemsFilter.SorterType.NotSorted, null),
             [ItemSortCategories.TypeUp] = ((int)ItemsFilter.SorterType.TypeUp, null),
             [ItemSortCategories.TypeDown] = ((int)ItemsFilter.SorterType.TypeDown, null),
@@ -32,13 +33,13 @@ namespace ToyBox {
             [ItemSortCategories.DateDown] = ((int)ItemsFilter.SorterType.DateDown, null),
             [ItemSortCategories.WeightUp] = ((int)ItemsFilter.SorterType.WeightUp, null),
             [ItemSortCategories.WeightDown] = ((int)ItemsFilter.SorterType.WeightDown, null),
-            [ItemSortCategories.WeightValueUp] = ((int)ExpandedSorterType.WeightValueUp, "Price / Weight (in ascending order)".localize()),
-            [ItemSortCategories.WeightValueDown] = ((int)ExpandedSorterType.WeightValueDown, "Price / Weight (in descending order)".localize()),
-            [ItemSortCategories.RarityUp] = ((int)ExpandedSorterType.RarityUp, "Rarity (ascending order)".localize()),
-            [ItemSortCategories.RarityDown] = ((int)ExpandedSorterType.RarityDown, "Rarity (descending order)".localize())
+            [ItemSortCategories.WeightValueUp] = ((int)ExpandedSorterType.WeightValueUp, "Price / Weight (in ascending order)"),
+            [ItemSortCategories.WeightValueDown] = ((int)ExpandedSorterType.WeightValueDown, "Price / Weight (in descending order)"),
+            [ItemSortCategories.RarityUp] = ((int)ExpandedSorterType.RarityUp, "Rarity (ascending order)"),
+            [ItemSortCategories.RarityDown] = ((int)ExpandedSorterType.RarityDown, "Rarity (descending order)")
         };
 
-        public static readonly Dictionary<FilterCategories, (int index, string title)> FilterCategoryMap = new Dictionary<FilterCategories, (int index, string title)> {
+        public static readonly Dictionary<FilterCategories, (int index, string titleKey)> FilterCategoryMap = new Dictionary<FilterCategories, (int index, string titleKey)> {
             [FilterCategories.NoFilter] = ((int)ItemsFilter.FilterType.NoFilter, null),
             [FilterCategories.Weapon] = ((int)ItemsFilter.FilterType.Weapon, null),
             [FilterCategories.Armor] = ((int)ItemsFilter.FilterType.Armor, null),
@@ -53,14 +54,45 @@ namespace ToyBox {
             [FilterCategories.Potion] = ((int)ItemsFilter.FilterType.Potion, null),
             [FilterCategories.Recipe] = ((int)ItemsFilter.FilterType.Recipe, null),
             [FilterCategories.Unlearned] = ((int)ItemsFilter.FilterType.Unlearned, null),
-            [FilterCategories.QuickslotUtils] = ((int)ExpandedFilterType.QuickslotUtilities, "Quickslot Usable".localize()),
-            [FilterCategories.UnlearnedRecipes] = ((int)ExpandedFilterType.UnlearnedRecipes, "Unlearned Recipes".localize()),
-            [FilterCategories.UnreadDocuments] = ((int)ExpandedFilterType.UnreadDocuments, "Unread Documents".localize()),
-            [FilterCategories.UsableWithoutUMD] = ((int)ExpandedFilterType.UsableWithoutUMD, "Usable Without Magic Device Check".localize()),
-            [FilterCategories.CurrentEquipped] = ((int)ExpandedFilterType.CurrentEquipped, "Can Equip (Current Char)".localize()),
-            [FilterCategories.NonZeroPW] = ((int)ExpandedFilterType.NonZeroPW, "Non-zero price and weight".localize()),
-            [FilterCategories.UnlearnedScrolls] = ((int)ExpandedFilterType.UnlearnedScrolls, "Unlearned Scrolls".localize())
+            [FilterCategories.QuickslotUtils] = ((int)ExpandedFilterType.QuickslotUtilities, "Quickslot Usable"),
+            [FilterCategories.UnlearnedRecipes] = ((int)ExpandedFilterType.UnlearnedRecipes, "Unlearned Recipes"),
+            [FilterCategories.UnreadDocuments] = ((int)ExpandedFilterType.UnreadDocuments, "Unread Documents"),
+            [FilterCategories.UsableWithoutUMD] = ((int)ExpandedFilterType.UsableWithoutUMD, "Usable Without Magic Device Check"),
+            [FilterCategories.CurrentEquipped] = ((int)ExpandedFilterType.CurrentEquipped, "Can Equip (Current Char)"),
+            [FilterCategories.NonZeroPW] = ((int)ExpandedFilterType.NonZeroPW, "Non-zero price and weight"),
+            [FilterCategories.UnlearnedScrolls] = ((int)ExpandedFilterType.UnlearnedScrolls, "Unlearned Scrolls")
         };
+
+        internal static string SorterTitle(ItemSortCategories flag) {
+            var entry = SorterCategoryMap[flag];
+            if (entry.titleKey is { } key) return key.localize(key);
+            return Game.Instance?.BlueprintRoot?.LocalizedTexts?.ItemsFilter?.GetText((ItemsFilter.SorterType)entry.index)
+                ?? flag.ToString().localize();
+        }
+
+        internal static string FilterTitle(FilterCategories flag, bool legacySearch = false) {
+            var entry = FilterCategoryMap[flag];
+            if (entry.titleKey is { } key) return key.localize(key);
+            var type = (ItemsFilter.FilterType)entry.index;
+            if (legacySearch) {
+                // The legacy search bar uses these three native labels in a different order.
+                type = type switch {
+                    ItemsFilter.FilterType.Ingredients => ItemsFilter.FilterType.NonUsable,
+                    ItemsFilter.FilterType.Usable => ItemsFilter.FilterType.Ingredients,
+                    ItemsFilter.FilterType.NonUsable => ItemsFilter.FilterType.Usable,
+                    _ => type
+                };
+            }
+            return Game.Instance?.BlueprintRoot?.LocalizedTexts?.ItemsFilter?.GetText(type) ?? flag.ToString().localize();
+        }
+
+        internal static List<string> SorterOptions() => EnumHelper.ValidSorterCategories
+            .Where(flag => Settings.InventoryItemSorterOptions.HasFlag(flag) && SorterCategoryMap.ContainsKey(flag))
+            .Select(SorterTitle).ToList();
+
+        internal static List<string> FilterOptions() => EnumHelper.ValidFilterCategories
+            .Where(flag => Settings.SearchFilterCategories.HasFlag(flag) && FilterCategoryMap.ContainsKey(flag))
+            .Select(flag => FilterTitle(flag)).ToList();
 
         public static readonly RemappableInt FilterMapper = new RemappableInt();
         public static readonly RemappableInt SorterMapper = new RemappableInt();

@@ -31,7 +31,7 @@ public class BlueprintPickerGUI {
                 else category = setCategory;
                 if (showBrowserPicker || setCategory != null) {
                     if (setCategory == null) {
-                        if (GridPicker("BP Category", ref category, categories, "Nothing", t => t.Name, ref categorySearchString)) {
+                        if (GridPicker("BP Category".localize(), ref category, categories, "Nothing".localize(), t => t.Name, ref categorySearchString)) {
                             browser.ReloadData();
                             bps = null;
                         }
@@ -43,11 +43,9 @@ public class BlueprintPickerGUI {
                             if ((bps?.Count() ?? 0) > 0) {
                                 browser.OnGUI(bps, () => bps, bp => bp, bp => BlueprintExtensions.GetSearchKey(bp, true), bp => [BlueprintExtensions.GetSortKey(bp)], null,
                                     (bp, maybeBp) => {
-                                        string description = "";
-                                        Func<string, string> titleFormatter = (t) => RichText.Bold(RichText.Orange(t));
-                                        if (bp is BlueprintItem itemBlueprint && itemBlueprint.FlavorText?.Length > 0)
-                                            description = $"{itemBlueprint.FlavorText.StripHTML().Color(RGBA.notable)}\n{description}";
-                                        else description = bp.GetDescription() ?? "";
+                                        var description = bp.GetDescription() ?? "";
+                                        if (bp is BlueprintItem itemBlueprint && itemBlueprint.GetItemFlavorText() is { Length: > 0 } flavorText)
+                                            description = $"{flavorText.Color(RGBA.notable)}\n{description}";
                                         using (HorizontalScope()) {
                                             string title = BlueprintExtensions.GetTitle(bp, name => name.Cyan().Bold());
                                             Space(10);

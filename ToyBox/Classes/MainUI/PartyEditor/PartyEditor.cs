@@ -84,7 +84,7 @@ namespace ToyBox {
                 buttonCount++;
             }
             if (player.AllCharacters.Contains(ch) && !ch.IsMainCharacter && !ch.IsStoryCompanion()) {
-                ActionButton("Unrecruit".Cyan(),
+                ActionButton("Unrecruit".localize().Cyan(),
                              () => {
                                  charToUnrecruit = ch;
                                  charToRemove = ch;
@@ -179,12 +179,12 @@ namespace ToyBox {
                     }
                     Space(5);
                     var distance = mainChar.DistanceTo(ch); ;
-                    Label(distance < 1 ? "" : distance.ToString("0") + "m", Width(75));
+                    Label(distance < 1 ? "" : "{0}m".FormatLocalized(distance.ToString("0")), Width(75));
                     Space(5);
                     int nextLevel;
                     for (nextLevel = level; xpTable.HasBonusForLevel(nextLevel + 1) && progression.Experience >= xpTable.GetBonus(nextLevel + 1); nextLevel++) { }
                     if (nextLevel <= level || !isOnTeam)
-                        Label((level < 10 ? "   lvl" : "   lv").Green() + $" {level}", Width(90));
+                        Label((level < 10 ? "   lvl" : "   lv").localize().Green() + $" {level}", Width(90));
                     else
                         Label((level < 10 ? "  " : "") + $"{level} > " + $"{nextLevel}".Cyan(), Width(90));
                     // Level up code adapted from Bag of Tricks https://www.nexusmods.com/pathfinderkingmaker/mods/2
@@ -198,7 +198,7 @@ namespace ToyBox {
                     Space(10);
                     var nextML = progression.MythicExperience;
                     if (nextML <= mythicLevel || !isOnTeam)
-                        Label((mythicLevel < 10 ? "  my" : "  my").Green() + $" {mythicLevel}", Width(90));
+                        Label("  my".localize().Green() + $" {mythicLevel}", Width(90));
                     else
                         Label((level < 10 ? "  " : "") + $"{mythicLevel} > " + $"{nextML}".Cyan(), Width(90));
                     if (player.AllCharacters.Contains(ch)) {

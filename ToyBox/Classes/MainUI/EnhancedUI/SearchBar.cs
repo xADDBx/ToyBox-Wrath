@@ -62,7 +62,7 @@ namespace ToyBox {
 
         public void FocusSearchBar() => OnInputClick();
 
-        public void UpdatePlaceholder() => PlaceholderText.text = string.IsNullOrEmpty(InputField.text) ? "Search..." : InputField.text;
+        public void UpdatePlaceholder() => PlaceholderText.text = string.IsNullOrEmpty(InputField.text) ? "Search...".localize() : InputField.text;
 
         private void OnDropdownButton() => Dropdown.Show();
 

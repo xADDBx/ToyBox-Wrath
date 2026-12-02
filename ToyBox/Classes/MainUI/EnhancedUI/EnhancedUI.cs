@@ -179,7 +179,7 @@ namespace ToyBox {
                                      bool isSet = Settings.InventoryItemSorterOptions.HasFlag(flag);
                                      using (HorizontalScope(250)) {
                                          30.space();
-                                         if (Toggle($"{(EnhancedInventory.SorterCategoryMap[flag].Item2 ?? flag.ToString()).localize()}", ref isSet)) changed = true;
+                                         if (Toggle(EnhancedInventory.SorterTitle(flag), ref isSet)) changed = true;
                                      }
                                      if (isSet) {
                                          new_options |= flag;
@@ -214,7 +214,7 @@ namespace ToyBox {
                                      bool isSet = Settings.SearchFilterCategories.HasFlag(flag);
                                      using (HorizontalScope(250)) {
                                          30.space();
-                                         if (Toggle($"{(EnhancedInventory.FilterCategoryMap[flag].Item2 ?? flag.ToString()).localize()}", ref isSet)) changed = true;
+                                         if (Toggle(EnhancedInventory.FilterTitle(flag), ref isSet)) changed = true;
                                      }
                                      if (isSet) {
                                          new_options |= flag;

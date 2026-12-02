@@ -61,10 +61,10 @@ namespace ToyBox {
                                 u => u.CharacterName,
                                 u => new[] { u.CharacterName },
                                 () => {
-                                    Toggle("Show Inactive Conditions", ref Settings.toggleIntrestingNPCsShowFalseConditions);
+                                    Toggle("Show Inactive Conditions".localize(), ref Settings.toggleIntrestingNPCsShowFalseConditions);
                                     if (ConditionsBrowser.ShowAll) {
                                         25.space();
-                                        if (Toggle("Show other versions of NPCs", ref Settings.toggleInterestingNPCsShowHidden))
+                                        if (Toggle("Show other versions of NPCs".localize(), ref Settings.toggleInterestingNPCsShowHidden))
                                             ConditionsBrowser.ReloadData();
                                     }
 #if DEBUG
@@ -81,7 +81,7 @@ namespace ToyBox {
                                         name = ModKit.RichText.Grey(name);
                                     Label(name, 600.width());
                                     175.space();
-                                    Label(RichText.Grey($"Interestingness Coefficient: ") + RichText.Cyan(coefficient.ToString()));
+                                    Label(RichText.Grey("Interestingness Coefficient: ".localize()) + RichText.Cyan(coefficient.ToString()));
                                     50.space();
                                     ReflectionTreeView.DetailToggle("Unit", u.Parts.Parts, u.Parts.Parts, 100);
                                     25.space();
@@ -107,7 +107,7 @@ namespace ToyBox {
                                     if (conditions.Any()) {
                                         using (HorizontalScope()) {
                                             115.space();
-                                            Label(ModKit.RichText.Yellow("Conditions"));
+                                            Label(ModKit.RichText.Yellow("Conditions".localize()));
                                         }
                                     }
                                     foreach (var entry in conditions) {
@@ -119,7 +119,7 @@ namespace ToyBox {
                                     if (elementEntries.Any()) {
                                         using (HorizontalScope()) {
                                             115.space();
-                                            Label(ModKit.RichText.Yellow("Elements"));
+                                            Label(ModKit.RichText.Yellow("ToyBox.Dialog.Elements".localize("Elements")));
                                         }
                                     }
                                     foreach (var entry in elementEntries) {
@@ -196,7 +196,7 @@ namespace ToyBox {
             22.space();
             using (VerticalScope()) {
                 HelpLabel(quest.Description);
-                Label(ModKit.RichText.Cyan($"status: ".localize()) + state.ToString());
+                Label(ModKit.RichText.Cyan("status: ".localize()) + $"ToyBox.Dialog.QuestState.{state}".localize(state.ToString()));
                 Label(ModKit.RichText.Cyan("condition: ".localize()) + questStatus.CaptionString());
                 Label(ModKit.RichText.Cyan("source: ".localize()) + ModKit.RichText.Yellow(source.ToString()));
             }
@@ -227,13 +227,13 @@ namespace ToyBox {
             22.space();
             using (VerticalScope()) {
                 HelpLabel(debugInfo);
-                Label(ModKit.RichText.Cyan($"status: ".localize()) + etudeState.ToString());
+                Label(ModKit.RichText.Cyan("status: ".localize()) + $"ToyBox.Dialog.EtudeState.{etudeState}".localize(etudeState.ToString()));
                 Label(ModKit.RichText.Cyan("condition: ".localize()) + etudeStatus.CaptionString());
                 Label(ModKit.RichText.Cyan("source: ".localize()) + ModKit.RichText.Yellow(source.ToString()));
             }
         }
         public static void OnGUI(Condition condition, object source) {
-            Label(ModKit.RichText.Cyan($"{condition.GetType().Name}:"), 150.width());
+            Label(ModKit.RichText.Cyan($"{condition.ConditionTypeCaption()}:"), 150.width());
             Label(ModKit.RichText.Yellow(source.ToString()), 500.width());
             22.space();
             using (VerticalScope()) {
