@@ -48,6 +48,9 @@ namespace ToyBox {
         public static bool hasRepeatableAction;
         public static int maxActions = 0;
         public static int collationPickerPageSize = 30;
+        // Need to cache the collators; if not then certain Category changes can lead to Cast Errors
+        // Example All -> Spellbooks
+        public static Dictionary<Type, Func<SimpleBlueprint, List<string>>> collatorCache = new();
         public static Dictionary<string, string> keyToDisplayName = new();
         public static int collationPickerPageCount => (int)Math.Ceiling((double)collationKeys?.Count / collationPickerPageSize);
         public static int collationPickerCurrentPage = 1;
@@ -71,9 +74,9 @@ namespace ToyBox {
                 bp.m_AllElements?.OfType<Condition>()?.Select(e => e.GetCaption() ?? "")?.ToArray() ?? Array.Empty<string>()
 #endif
                 )),
-            //new NamedTypeFilter<SimpleBlueprint>("All", null, bp => bp.Collat`ionNames(bp.m_AllElements?.Select(e => e.GetType().Name).ToArray() ?? Array.Empty<string>())),
-            //new NamedTypeFilter<SimpleBlueprint>("All", null, bp => bp.CollationNames(bp.m_AllElements?.Select(e => e.ToString().TrimEnd(digits)).ToArray() ?? Array.Empty<string>())),
-            //new NamedTypeFilter<SimpleBlueprint>("All", null, bp => bp.CollationNames(bp.m_AllElements?.Select(e => e.name.Split('$')[1].TrimEnd(digits)).ToArray() ?? Array.Empty<string>())),
+            //new NamedTypeFilter<SimpleBlueprint>("All", null, bp => bp.Collat`ionNames(bp.m_AllElements?.Select(e => e.GetType().Name).ToArray() ?? new string[] {})),
+            //new NamedTypeFilter<SimpleBlueprint>("All", null, bp => bp.CollationNames(bp.m_AllElements?.Select(e => e.ToString().TrimEnd(digits)).ToArray() ?? new string[] {})),
+            //new NamedTypeFilter<SimpleBlueprint>("All", null, bp => bp.CollationNames(bp.m_AllElements?.Select(e => e.name.Split('$')[1].TrimEnd(digits)).ToArray() ?? new string[] {})),
             new NamedTypeFilter<BlueprintFact>("Facts", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintFeature>("Features", null, bp => bp.CollationNames(
                                                       bp.Groups.Select(g => g.ToString()).ToArray()
@@ -91,7 +94,7 @@ namespace ToyBox {
             new NamedTypeFilter<BlueprintAiAction>("AIActions", null, bp => bp.CollationNames()),
             new NamedTypeFilter<Consideration>("Considerations", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintAbilityResource>("Ability Rsrc", null, bp => bp.CollationNames()),
-            new NamedTypeFilter<BlueprintSpellbook>("Spellbooks", null, bp => bp.CharacterClass?.Name is { Length: > 0 } className ? bp.CollationNames(className) : bp.CollationNames()),
+            new NamedTypeFilter<BlueprintSpellbook>("Spellbooks", null, bp => bp.CollationNames(bp.CharacterClass?.Name)),
             new NamedTypeFilter<BlueprintBuff>("Buffs", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintKingdomBuff>("Kingdom Buffs", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintItem>("Item", null,  (bp) => {
@@ -208,7 +211,7 @@ namespace ToyBox {
             }
             var groups = SearchAndPickBrowser.collatedDefinitions;
             if (Event.current.type == EventType.Layout && SearchAndPickBrowser._collationFinished &&
-                !SearchAndPickBrowser.isCollating && !SearchAndPickBrowser._needsRedoCollation &&
+                !SearchAndPickBrowser.isCollating &&
                 (needsRedoKeys || displayedGroups != groups)) {
                 displayedGroups = groups;
                 needsRedoKeys = false;
@@ -408,10 +411,27 @@ namespace ToyBox {
                                     }
                                 }
                                 Space(10);
-                                var typeString = bp.GetType().Name;
-                                if (bp is BlueprintItem itemBP) {
-                                    var rarity = itemBP.Rarity();
-                                    typeString = $"{typeString} - {rarity}".Rarity(rarity);
+                                var type = bp.GetType();
+                                var typeString = type.Name;
+                                Func<SimpleBlueprint, List<string>> collator;
+                                collatorCache.TryGetValue(type, out collator);
+                                if (collator != null) {
+                                    List<string> names = new();
+                                    try {
+                                        names = collator(bp);
+                                    } catch (Exception ex) {
+                                        Mod.Warn($"Error trying to collate for Blueprint: {bp?.name ?? "null"} (Id: {bp?.AssetGuid.ToString() ?? "null"}):\n{ex.ToString()}");
+                                    }
+                                    if (names.Count > 0) {
+                                        var collatorString = names.First();
+                                        if (bp is BlueprintItem itemBP) {
+                                            var rarity = itemBP.Rarity();
+                                            typeString = $"{typeString} - {rarity}".Rarity(rarity);
+                                        }
+                                        if (!typeString.Contains(collatorString)) {
+                                            typeString += RichText.Yellow($" : {collatorString}");
+                                        }
+                                    }
                                 }
                                 var attributes = "";
                                 if (Settings.showAttributes) {
@@ -477,6 +497,7 @@ namespace ToyBox {
             collationPickerCurrentPage = 1;
             collationKeys = null;
             selectedTypeFilter = blueprintTypeFilters[Settings.selectedBPTypeFilter];
+            collatorCache[selectedTypeFilter.type] = selectedTypeFilter.collator;
             if (selectedTypeFilter.blueprintSource != null) bps = selectedTypeFilter.blueprintSource();
             else bps = from bp in BlueprintLoader.BlueprintsOfType(selectedTypeFilter.type)
                        where selectedTypeFilter.filter(bp)

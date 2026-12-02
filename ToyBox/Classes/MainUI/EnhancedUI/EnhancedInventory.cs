@@ -8,7 +8,6 @@ using Kingmaker.UI.Common;
 using Kingmaker.UnitLogic.Abilities;
 using ModKit;
 using ToyBox.Inventory;
-using TMPro;
 
 namespace ToyBox {
     public enum InventoryType {

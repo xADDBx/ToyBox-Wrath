@@ -51,9 +51,9 @@ namespace ToyBox {
 #if true
             // Add options to the dropdown...
 
-            var filterCategories = EnumHelper.ValidFilterCategories
-                .Where(flag => Main.Settings.SearchFilterCategories.HasFlag(flag)).ToArray();
-            var options = filterCategories.Select(flag => EnhancedInventory.FilterTitle(flag, legacySearch: true)).ToList();
+            var options = EnumHelper.ValidFilterCategories
+                .Where(flag => Main.Settings.SearchFilterCategories.HasFlag(flag))
+                .Select(flag => EnhancedInventory.FilterTitle(flag, legacySearch: true)).ToList();
 
             m_search_bar.Dropdown.AddOptions(options);
             m_search_bar.UpdatePlaceholder();

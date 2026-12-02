@@ -208,12 +208,8 @@ namespace ToyBox {
                 spellbookBrowser = new Browser<BlueprintSpellbook, Spellbook>(Mod.ModKitSettings.searchAsYouType);
                 SpellbookBrowserDict[ch] = spellbookBrowser;
             }
-            if (spellbookBrowser.DisplayShowAllGUI == forceShowAll) {
-                spellbookBrowser.DisplayShowAllGUI = !forceShowAll;
-                if (forceShowAll && !spellbookBrowser.ShowAll) {
-                    spellbookBrowser.ShowAll = true;
-                    spellbookBrowser.startedLoadingAvailable = true;
-                }
+            if (forceShowAll && !spellbookBrowser.ShowAll) {
+                spellbookBrowser.ShowAll = true;
                 spellbookBrowser.ReloadData();
             }
             spellbookBrowser.OnGUI(

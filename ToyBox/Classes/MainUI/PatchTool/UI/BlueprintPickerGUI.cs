@@ -31,7 +31,7 @@ public class BlueprintPickerGUI {
                 else category = setCategory;
                 if (showBrowserPicker || setCategory != null) {
                     if (setCategory == null) {
-                        if (GridPicker("BP Category".localize(), ref category, categories, "Nothing".localize(), PatchToolText.TypeCaption, ref categorySearchString)) {
+                        if (GridPicker("BP Category".localize(), ref category, categories, "Nothing".localize(), t => t.Name, ref categorySearchString)) {
                             browser.ReloadData();
                             bps = null;
                         }
@@ -50,7 +50,7 @@ public class BlueprintPickerGUI {
                                         using (HorizontalScope()) {
                                             string title = BlueprintExtensions.GetTitle(bp, name => name.Cyan().Bold());
                                             Space(10);
-                                            var typeString = PatchToolText.TypeCaption(bp.GetType());
+                                            var typeString = bp.GetType().Name;
                                             using (HorizontalScope()) {
                                                 ActionButton("Pick Blueprint".localize(), () => {
                                                     callback(bp.AssetGuid.ToString());
