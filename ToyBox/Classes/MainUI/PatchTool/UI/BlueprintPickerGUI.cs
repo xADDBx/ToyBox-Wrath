@@ -49,7 +49,7 @@ public class BlueprintPickerGUI {
                                             description = $"{itemBlueprint.FlavorText.StripHTML().Color(RGBA.notable)}\n{description}";
                                         else description = bp.GetDescription() ?? "";
                                         using (HorizontalScope()) {
-                                            string title = BlueprintExtensions.GetTitle(bp, BlueprintExtensions.CyanTitle);
+                                            string title = BlueprintExtensions.GetTitle(bp, name => name.Cyan().Bold());
                                             Space(10);
                                             var typeString = bp.GetType().Name;
                                             using (HorizontalScope()) {
