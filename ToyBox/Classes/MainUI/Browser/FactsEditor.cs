@@ -154,10 +154,10 @@ namespace ToyBox {
             var canAdd = add?.canPerform(blueprint, ch) ?? false;
             var canRemove = remove?.canPerform(blueprint, ch) ?? false;
             if (canRemove) {
-                remove.BlueprintActionButton(ch, blueprint, () => todo.Add(() => { browser.needsReloadData = !browser.ShowAll; remove.action(blueprint, ch, repeatCount); }), 150);
+                remove.BlueprintActionButton(ch, blueprint, () => todo.Add(() => { remove.action(blueprint, ch, repeatCount); browser.ReloadData(); }), 150);
             }
             if (canAdd) {
-                add.BlueprintActionButton(ch, blueprint, () => todo.Add(() => { add.action(blueprint, ch, repeatCount); }), 150);
+                add.BlueprintActionButton(ch, blueprint, () => todo.Add(() => { add.action(blueprint, ch, repeatCount); browser.ReloadData(); }), 150);
             }
             remainingWidth -= 178;
             Space(20); remainingWidth -= 20;
