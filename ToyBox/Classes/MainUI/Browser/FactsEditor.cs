@@ -72,15 +72,15 @@ namespace ToyBox {
             var lastRect = GUILayoutUtility.GetLastRect();
 
             var mutatorLookup = BlueprintAction.ActionsForType(blueprint.GetType())
-                .GroupBy(a => a.name).Select(g => g.FirstOrDefault())
-                .ToDictionary(a => a.name, a => a);
-            var add = mutatorLookup.GetValueOrDefault("Add".localize(), null);
-            var remove = mutatorLookup.GetValueOrDefault("Remove".localize(), null);
+                .GroupBy(a => a.Key).Select(g => g.FirstOrDefault())
+                .ToDictionary(a => a.Key, a => a);
+            var add = mutatorLookup.GetValueOrDefault("Add", null);
+            var remove = mutatorLookup.GetValueOrDefault("Remove", null);
             var decrease = mutatorLookup.GetValueOrDefault("<", null);
             var increase = mutatorLookup.GetValueOrDefault(">", null);
 
-            mutatorLookup.Remove("Add".localize());
-            mutatorLookup.Remove("Remove".localize());
+            mutatorLookup.Remove("Add");
+            mutatorLookup.Remove("Remove");
             mutatorLookup.Remove("<");
             mutatorLookup.Remove(">");
             if (feature != null) {
@@ -166,7 +166,7 @@ namespace ToyBox {
                 try {
                     if (Settings.showAssetIDs)
                         ClipboardLabel(blueprint.AssetGuid.ToString(), AutoWidth());
-                    Label(RichText.Green(blueprint.Description.StripHTML().MarkedSubstring(browser.SearchText)), Width(remainingWidth - 100));
+                    Label(RichText.Green((blueprint.GetDescription() ?? "").MarkedSubstring(browser.SearchText)), Width(remainingWidth - 100));
                 } catch (Exception e) {
                     Mod.Warn($"Error in blueprint: {blueprint.AssetGuid}");
                     Mod.Warn($"         name: {blueprint.name}");
@@ -189,8 +189,8 @@ namespace ToyBox {
                         ch?.FeatureSelectionEntries(featureSelection),
                         () => featureSelection.AllFeatures.OrderBy(f => f.Name),
                         e => e.feature,
-                        f => $"{GetSearchKey(f)} " + (Settings.searchDescriptions ? f.GetDescription() : ""),
-                        f => (new[] { GetTitle(f) }),
+                        f => $"{GetSearchKey(f, true)} " + (Settings.searchDescriptions ? f.GetDescription() : ""),
+                        f => new[] { GetSortKey(f) },
                         null,
                         (BlueprintFeature f, FeatureSelectionEntry selectionEntry) => {
                             bool characterHasEntry = ch?.HasFeatureSelection(featureSelection, f) ?? false;
@@ -205,7 +205,7 @@ namespace ToyBox {
                                 using (VerticalScope(125)) {
                                     using (HorizontalScope(125)) {
                                         if (ch != null) {
-                                            Label("sel lvl", 50.width());
+                                            Label("sel lvl".localize(), 50.width());
                                             if (ValueAdjuster(ref level, 1, 0, 40, false)) {
                                                 ch.RemoveFeatureSelection(featureSelection,
                                                     selectionEntry.data,
@@ -338,7 +338,7 @@ namespace ToyBox {
                     fact,
                     BlueprintLoader.Shared.GetBlueprintsOfType<Definition>,
                     (feature) => (Definition)feature.Blueprint,
-                    (blueprint) => $"{GetSearchKey(blueprint)}" + (Settings.searchDescriptions ? blueprint.GetDescription() : ""),
+                    (blueprint) => $"{GetSearchKey(blueprint, true)}" + (Settings.searchDescriptions ? blueprint.GetDescription() : ""),
                     blueprint => new[] { GetSortKey(blueprint) },
                     () => {
                         using (HorizontalScope()) {

@@ -159,6 +159,10 @@ namespace ToyBox {
         }
         public static string[] CaptionNames(this SimpleBlueprint bp) => bp.m_AllElements?.OfType<Condition>()?.Select(e => e.GetCaption() ?? "")?.ToArray() ?? new string[] { };
         public static List<String> CaptionCollationNames(this SimpleBlueprint bp) => bp.CollationNames(bp.CaptionNames());
+        internal static string ConditionTypeCaption(this Condition condition) {
+            var name = condition.GetType().Name;
+            return $"ToyBox.Condition.Type.{name}".localize(name);
+        }
         // Custom Attributes that Owlcat uses 
         public static IEnumerable<InfoBoxAttribute> GetInfoBoxes(this SimpleBlueprint bp) => bp.GetAttributes<InfoBoxAttribute>();
         public static string GetInfoBoxDescription(this SimpleBlueprint bp) => string.Join("\n", bp.GetInfoBoxes().Select(attr => attr.Text));

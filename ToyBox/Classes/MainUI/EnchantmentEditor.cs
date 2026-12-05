@@ -38,6 +38,14 @@ namespace ToyBox.classes.MainUI {
         public static ItemEntity selectedItem = null;
         public static ItemEntity editedItem = null;
         public static string[] ItemTypeNames = null;
+        private static string EnchantmentLabel(string section, string id, string fallback) =>
+            $"ToyBox.Enchantment.{section}.{id}".localize(fallback);
+
+        private static string EnchantmentCategoryLabel(string category) =>
+            category is "Armor" or "Equipment" or "Weapon"
+                ? EnchantmentLabel("Category", category, category)
+                : category.localize(category);
+
         private static List<ItemEntity> inventory;
         private static List<BlueprintItemEnchantment> enchantments;
         private static string collationSearchText;
@@ -51,7 +59,7 @@ namespace ToyBox.classes.MainUI {
         public static void OnGUI() {
             if (!Main.IsInGame) return;
             if (ItemTypeNames == null) {
-                ItemTypeNames = Enum.GetNames(typeof(ItemsFilter.ItemType)).ToList().Prepend("All").Select(item => item.localize()).ToArray();
+                ItemTypeNames = Enum.GetNames(typeof(ItemsFilter.ItemType)).Prepend("All").Select(key => key.localize()).ToArray();
                 EnchantmentBrowser.DisplayShowAllGUI = false;
                 EnchantmentBrowser.doCollation = true;
                 EnchantmentBrowser.SortDirection = Browser.sortDirection.Descending;
@@ -92,7 +100,7 @@ namespace ToyBox.classes.MainUI {
                         buttonStyle,
                         Width(175));
                     Space(25);
-                    if (VPicker(RichText.Cyan("Ench. Types".localize()), ref EnchantmentBrowser.collationKey, (List<string>)(EnchantmentBrowser.collatedDefinitions?.Keys.ToList() ?? new()), "All".localize(), (s) => s.localize(), ref collationSearchText, Width(175))) {
+                    if (VPicker(RichText.Cyan("Ench. Types".localize()), ref EnchantmentBrowser.collationKey, (List<string>)(EnchantmentBrowser.collatedDefinitions?.Keys.ToList() ?? new()), "All".localize(), EnchantmentCategoryLabel, ref collationSearchText, Width(175))) {
                         Mod.Debug($"collationKey: {EnchantmentBrowser.collationKey}");
                     }
                 }
@@ -185,11 +193,12 @@ namespace ToyBox.classes.MainUI {
                                 Label(RichText.Bold(item.NameAndOwner(false)), Width(320));
                                 25.space();
                                 var bp = item.Blueprint;
-                                Label("rating: ".localize() + $"{RichText.Bold(RichText.Orange(item.Rating().ToString()))} (" + "bp".localize() + RichText.Cyan($":{RichText.Bold(RichText.Orange(item.Blueprint.Rating().ToString()))})"));
+                                var blueprintRatingLabel = EnchantmentLabel("UI", "base blueprint rating", "Blueprint rating");
+                                Label("rating: ".localize() + $"{RichText.Bold(RichText.Orange(item.Rating().ToString()))} (" + blueprintRatingLabel + RichText.Cyan($":{RichText.Bold(RichText.Orange(bp.Rating().ToString()))})"));
                                 using (HorizontalScope()) {
-                                    var modifers = bp.Attributes();
-                                    if (item.IsEpic) modifers = modifers.Prepend("epic ");
-                                    Label(RichText.Cyan(string.Join(" ", modifers)), AutoWidth());
+                                    var modifiers = bp.Attributes().Select(property => EnchantmentLabel("Property", property, property));
+                                    if (item.IsEpic) modifiers = modifiers.Prepend(EnchantmentLabel("UI", "epic item tag", "epic"));
+                                    Label(RichText.Cyan(string.Join(" ", modifiers)), AutoWidth());
                                     //if (bp is BlueprintItemWeapon bpW) {
                                     //    if (bpW.IsMagic) UI.Label("magic ".cyan(), UI.AutoWidth());
                                     //    if (bpW.IsNotable) UI.Label("notable ".Rarity(RarityType.Notable), UI.AutoWidth());
@@ -208,31 +217,32 @@ namespace ToyBox.classes.MainUI {
                             if (item is ItemEntityShield shield) {
                                 using (VerticalScope()) {
                                     using (HorizontalScope()) {
-                                        Label(RichText.Orange("Shield"), Width(100));
+                                        Label(RichText.Orange(EnchantmentLabel("UI", "shield body", "Shield")), Width(100));
                                         TargetItemGUI(shield.ArmorComponent);
                                     }
                                     Div();
                                     if (shield.WeaponComponent != null) {
                                         using (HorizontalScope()) {
-                                            Label(RichText.Orange("Spikes"), Width(100));
+                                            Label(RichText.Orange(EnchantmentLabel("UI", "shield spikes", "Spikes")), Width(100));
                                             TargetItemGUI(shield.WeaponComponent);
                                         }
-                                        ActionButton("Remove ", () => shield.WeaponComponent = null, AutoWidth());
+                                        ActionButton(EnchantmentLabel("UI", "remove shield spikes", "Remove spikes"), () => shield.WeaponComponent = null, AutoWidth());
                                     } else {
-                                        var compTitle = shield.Blueprint.WeaponComponent?.name;
-                                        compTitle = compTitle != null ? " from " + RichText.Yellow(compTitle) : "";
-                                        ActionButton("Add " + RichText.Orange("Spikes") + compTitle, () => shield.WeaponComponent = new ItemEntityWeapon(shield.Blueprint.WeaponComponent ?? basicSpikeShield, shield), AutoWidth());
+                                        var weaponComponent = shield.Blueprint.WeaponComponent;
+                                        var componentName = weaponComponent == null ? null : BlueprintExtensions.GetTitle(weaponComponent);
+                                        var compTitle = string.IsNullOrEmpty(componentName) ? "" : " from {0}".FormatLocalized(RichText.Yellow(componentName));
+                                        ActionButton(EnchantmentLabel("UI", "add shield spikes", "Add spikes") + compTitle, () => shield.WeaponComponent = new ItemEntityWeapon(shield.Blueprint.WeaponComponent ?? basicSpikeShield, shield), AutoWidth());
                                     }
                                 }
                             } else if (item is ItemEntityWeapon weapon && weapon.Second != null) {
                                 using (VerticalScope()) {
                                     using (HorizontalScope()) {
-                                        Label(RichText.Orange("Main"), Width(100));
+                                        Label(RichText.Orange(EnchantmentLabel("UI", "primary end", "Main")), Width(100));
                                         TargetItemGUI(weapon);
                                     }
                                     Div();
                                     using (HorizontalScope()) {
-                                        Label(RichText.Orange("2nd"), Width(100));
+                                        Label(RichText.Orange(EnchantmentLabel("UI", "secondary end", "2nd")), Width(100));
                                         TargetItemGUI(weapon.Second);
                                     }
                                 }
@@ -252,7 +262,7 @@ namespace ToyBox.classes.MainUI {
                             }, rarityButtonStyle, AutoWidth());
                             using (VerticalScope()) {
                                 Label((RichText.Cyan("Sandal") + RichText.Green(" has discovered the mythic path of Trickster and can reveal hidden secrets in your items")).localize());
-                                Label(RichText.Green("This applies the Trickster Lore Nature Enchantment Bonus at stage 1/2/3 respectively".localize()));
+                                Label(RichText.Green("These buttons apply the rank 1, 2, and 3 Trickster Knowledge (Arcana) enchantments, respectively.".localize()));
                             }
                         }
                         Div();
@@ -275,7 +285,7 @@ namespace ToyBox.classes.MainUI {
                         if (index++ > 0) Div();
                         var enchant = entry.Key;
                         var enchantBP = enchant.Blueprint;
-                        var name = enchantBP.GetDisplayName();
+                        var name = BlueprintExtensions.GetTitle(enchantBP);
                         if (name != null && name.Length > 0) {
                             name = name.DarkModeRarity(enchantBP.Rarity());
                             using (HorizontalScope()) {
@@ -283,7 +293,9 @@ namespace ToyBox.classes.MainUI {
                                 Space(25);
                                 Label(RichText.Cyan($"{RichText.Bold(RichText.Orange(enchantBP.Rating().ToString()))}"), 30.width());
                                 Space(25);
-                                Label(entry.Value ? RichText.Yellow("Custom".localize()) : RichText.Orange("Perm".localize()), Width(100));
+                                Label(entry.Value
+                                    ? RichText.Yellow(EnchantmentLabel("UI", "enchantment added to this item", "Custom".localize()))
+                                    : RichText.Orange(EnchantmentLabel("UI", "enchantment in the original blueprint", "Perm".localize())), Width(100));
                                 Space(25);
                                 ActionButton("Remove".localize(), () => RemoveEnchantment(item, enchant), AutoWidth());
                                 var description = enchantBP.GetDescription();
@@ -296,7 +308,7 @@ namespace ToyBox.classes.MainUI {
                     }
                 }
             } else {
-                Label(RichText.Orange("No Enchantments"));
+                Label(RichText.Orange("No Enchantments".localize()));
             }
         }
         public static void EnchantmentsListGUI() {
@@ -388,11 +400,13 @@ namespace ToyBox.classes.MainUI {
                                 Space(15);
                                 Label(RichText.Yellow($"{enchant.Rating()}"), 75.width()); // ⊙
                                 Space(10);
-                                var description = RichText.Green(enchant.GetDescription());
+                                var description = RichText.Green(enchant.GetDescription() ?? "");
                                 if (enchant.Comment?.Length > 0) description = RichText.Orange(enchant.Comment) + " " + description;
-                                if (enchant.Prefix?.Length > 0) description = RichText.Yellow(enchant.Prefix) + " " + description;
-                                if (enchant.Suffix?.Length > 0) description = RichText.Yellow(enchant.Suffix) + " " + description;
-                                Label(RichText.Cyan(enchant.GetCollationTypeName().Replace("Enchantment", "")), Width(150));
+                                var prefix = enchant.Prefix;
+                                var suffix = enchant.Suffix;
+                                if (BlueprintExtensions.HasUsableGameText(prefix)) description = RichText.Yellow(prefix) + " " + description;
+                                if (BlueprintExtensions.HasUsableGameText(suffix)) description = RichText.Yellow(suffix) + " " + description;
+                                Label(RichText.Cyan(EnchantmentCategoryLabel(enchant.GetCollationTypeName().Replace("Enchantment", ""))), Width(150));
                                 using (VerticalScope()) {
                                     if (Settings.showAssetIDs) ClipboardLabel(enchant.AssetGuid.ToString(), AutoWidth());
                                     using (HorizontalScope()) {

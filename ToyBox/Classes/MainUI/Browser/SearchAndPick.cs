@@ -94,12 +94,12 @@ namespace ToyBox {
             new NamedTypeFilter<BlueprintAiAction>("AIActions", null, bp => bp.CollationNames()),
             new NamedTypeFilter<Consideration>("Considerations", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintAbilityResource>("Ability Rsrc", null, bp => bp.CollationNames()),
-            new NamedTypeFilter<BlueprintSpellbook>("Spellbooks", null, bp => (bp.CollationNames(bp.CharacterClass?.Name?.ToString())) ?? []),
+            new NamedTypeFilter<BlueprintSpellbook>("Spellbooks", null, bp => bp.CollationNames(bp.CharacterClass?.Name)),
             new NamedTypeFilter<BlueprintBuff>("Buffs", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintKingdomBuff>("Kingdom Buffs", null, bp => bp.CollationNames()),
             new NamedTypeFilter<BlueprintItem>("Item", null,  (bp) => {
-                if (bp.m_NonIdentifiedNameText?.ToString().Length > 0) return bp.CollationNames(bp.m_NonIdentifiedNameText);
-                return bp.CollationNames(bp.ItemType.ToString());
+                var name = bp.m_NonIdentifiedNameText?.ToString();
+                return bp.CollationNames(HasUsableGameText(name) ? name : bp.ItemType.ToString());
             }),
             new NamedTypeFilter<BlueprintItemEquipment>("Equipment", null, (bp) =>  bp.CollationNames(bp.ItemType.ToString(), $"{bp.GetCost().ToBinString(RichText.Yellow("⊙"))}")),
             new NamedTypeFilter<BlueprintItemEquipment>("Equip (rarity)", null, (bp) => new List<string?> {bp.Rarity().GetString() }),
@@ -162,7 +162,19 @@ namespace ToyBox {
 
         };
 
+        private static string[] filterTitles;
         public static NamedTypeFilter selectedTypeFilter = null;
+
+        internal static string GetCategoryCaption(string scope, string key) {
+            var caption = $"ToyBox.Search.Category.{scope}.{key}".localize(key);
+            if (caption != key) return caption;
+            if (scope == "Units CR" && key.StartsWith("CR ", StringComparison.Ordinal) &&
+                int.TryParse(key.Substring(3), out var rating)) return "CR {0}".FormatLocalized(rating);
+            if (!key.StartsWith("<color=orange>", StringComparison.Ordinal)) return key;
+            var attribute = VisibleGameText(key);
+            if (key != attribute.Orange()) return key;
+            return $"ToyBox.Search.Attribute.{attribute}".localize(attribute).Orange();
+        }
 
         public static IEnumerable<SimpleBlueprint> blueprints = null;
 
@@ -227,15 +239,15 @@ namespace ToyBox {
                     }));
                 }
                 keyToDisplayName.Clear();
-                collationKeys.ForEach(s => keyToDisplayName[s] = $"{s} ({SearchAndPickBrowser.collatedDefinitions[s]?.Count})");
+                collationKeys.ForEach(s => keyToDisplayName[s] = $"{GetCategoryCaption(selectedTypeFilter?.name, s)} ({SearchAndPickBrowser.collatedDefinitions[s]?.Count})");
                 collationKeys.Insert(0, "All");
-                keyToDisplayName["All"] = $"All ({bpCount})";
+                keyToDisplayName["All"] = $"{"All".localize()} ({bpCount})";
             }
             using (HorizontalScope(Width(350))) {
                 var remainingWidth = ummWidth;
                 using (VerticalScope(GUI.skin.box)) {
                     ActionSelectionGrid(ref Settings.selectedBPTypeFilter,
-                        blueprintTypeFilters.Select(tf => tf.name.localize()).ToArray(),
+                        filterTitles ??= blueprintTypeFilters.Select(tf => tf.name.localize()).ToArray(),
                         1,
                         (selected) => {
                             InitType();
@@ -249,7 +261,9 @@ namespace ToyBox {
                         needsRedoKeys = true;
                     }
                     if (collationKeys?.Count > 0) {
-                        if (PagedVPicker("Categories".localize(), ref SearchAndPickBrowser.collationKey, collationKeys.ToList(), null, s => keyToDisplayName[s], ref collationSearchText, ref collationPickerPageSize, ref collationPickerCurrentPage, Width(300))) {
+                        if (PagedVPicker("Categories".localize(), ref SearchAndPickBrowser.collationKey,
+                            collationKeys, null, s => keyToDisplayName[s], ref collationSearchText,
+                            ref collationPickerPageSize, ref collationPickerCurrentPage, Width(300))) {
                             Mod.Debug($"collationKey: {SearchAndPickBrowser.collationKey}");
                         }
                         remainingWidth -= 450;
@@ -307,7 +321,6 @@ namespace ToyBox {
                             }
                         },
                         (bp, maybeBP) => {
-                            Func<string, string> titleFormatter = (t) => RichText.Bold(RichText.Orange(t));
                             if (remainingWidth == 0) remainingWidth = ummWidth;
                             var description = bp.GetDescription().MarkedSubstring(Settings.searchText);
                             if (bp is BlueprintItem itemBlueprint && itemBlueprint.FlavorText?.Length > 0)
@@ -315,29 +328,11 @@ namespace ToyBox {
                             float titleWidth = 0;
                             var remWidth = remainingWidth;
                             using (HorizontalScope()) {
-                                var actions = bp.GetActions()
-                                    .Where(action => action.canPerform(bp, selectedUnit));
-                                var titles = actions.Select(a => a.name);
-                                string title = null;
-
-                                // FIXME - perf bottleneck 
-                                var actionCount = actions != null ? actions.Count() : 0;
-                                // FIXME - horrible perf bottleneck 
-                                // I mean it's an improvement?
-                                int removeIndex = -1;
-                                int lockIndex = -1;
-                                int actionIndex = 0;
-                                foreach (var action in titles) {
-                                    if (action == "Remove".localize()) {
-                                        removeIndex = actionIndex;
-                                    }
-                                    if (action == "Lock".localize()) {
-                                        lockIndex = actionIndex;
-                                    }
-                                    actionIndex++;
-                                }
-                                // var removeIndex = titles.IndexOf("Remove".localize());
-                                // var lockIndex = titles.IndexOf("Lock".localize());
+                                var actions = bp.GetActions().Where(action => action.canPerform(bp, selectedUnit)).ToList();
+                                int actionCount = actions.Count;
+                                int removeIndex = actions.FindIndex(action => action.Key == "Remove");
+                                int lockIndex = actions.FindIndex(action => action.Key == "Lock");
+                                string title;
                                 if (removeIndex > -1 || lockIndex > -1) {
                                     title = GetTitle(bp, name => name.Cyan().Bold());
                                 } else {
@@ -358,7 +353,7 @@ namespace ToyBox {
                                     // special case this for now
                                     if (lockIndex >= 0) {
                                         var flags = Game.Instance.Player.UnlockableFlags;
-                                        var lockAction = actions.ElementAt(lockIndex);
+                                        var lockAction = actions[lockIndex];
                                         ActionButton("<", () => { flags.SetFlagValue(flagBP, flags.GetFlagValue(flagBP) - 1); }, Width(50));
                                         Space(25);
                                         Label(RichText.Bold(RichText.Orange($"{flags.GetFlagValue(flagBP)}")), MinWidth(50));
@@ -371,9 +366,9 @@ namespace ToyBox {
 #endif
                                     } else {
                                         // FIXME - perf bottleneck 
-                                        var unlockIndex = titles.IndexOf("Unlock".localize());
+                                        var unlockIndex = actions.FindIndex(action => action.Key == "Unlock");
                                         if (unlockIndex >= 0) {
-                                            var unlockAction = actions.ElementAt(unlockIndex);
+                                            var unlockAction = actions[unlockIndex];
                                             Space(240);
                                             ActionButton(unlockAction.name, () => { unlockAction.action(bp, selectedUnit, repeatCount); }, Width(120));
                                             Space(100);
@@ -383,9 +378,9 @@ namespace ToyBox {
                                 } else {
                                     for (var ii = 0; ii < maxActions; ii++) {
                                         if (ii < actionCount) {
-                                            var action = actions.ElementAt(ii);
+                                            var action = actions[ii];
                                             // TODO -don't show increase or decrease actions until we redo actions into a proper value editor that gives us Add/Remove and numeric item with the ability to show values.  For now users can edit ranks in the Facts Editor
-                                            if (action.name == "<" || action.name == ">") {
+                                            if (action.Key == "<" || action.Key == ">") {
                                                 Space(174); continue;
                                             }
                                             var actionName = action.name;
@@ -450,7 +445,8 @@ namespace ToyBox {
                                             try {
                                                 caption = e.GetCaption();
                                             } catch { }
-                                            return $"{e.GetType().Name.Cyan()} {caption}";
+                                            var type = e is Condition condition ? condition.ConditionTypeCaption() : e.GetType().Name;
+                                            return $"{type.Cyan()} {caption}";
                                         })));
                                         if (description.Length == 0) description = elementsStr;
                                         else description = description + "\n" + elementsStr;
