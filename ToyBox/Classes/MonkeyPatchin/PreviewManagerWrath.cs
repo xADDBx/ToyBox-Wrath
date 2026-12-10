@@ -92,8 +92,8 @@ namespace ToyBox {
             var statChanges = CalculateEventResult(kingdomEvent, margin, alignment, leaderType);
             var statChangesText = statChanges.ToStringWithPrefix(" ");
             text += string.Format("{0}:{1}",
-                margin,
-                statChangesText == "" ? " No Change" : statChangesText);
+                $"ToyBox.Crusade.Outcome.{margin}".localize(margin.ToString()),
+                statChangesText == "" ? " No Change".localize() : statChangesText);
             //TODO: Solution for presenting actions
             text += "\n";
             return text;
@@ -227,11 +227,12 @@ namespace ToyBox {
             var text = "";
             if (actions.Length > 0) {
                 var result = PreviewUtilities.FormatActions(actions);
-                if (result == "") result = "EmptyAction";
+                if (result == "") result = "EmptyAction".localize();
                 text += $" \n<size=75%>[{result}]</size>";
             }
             if (alignment != null && alignment.Value > 0) {
-                text += $" \n<size=75%>[AlignmentShift {alignment.Direction} by {alignment.Value} - {alignment.Description}]";
+                text += " \n<size=75%>[AlignmentShift {0} - {1}]</size>"
+                    .FormatLocalized(UIUtility.GetAlignmentShiftDirectionText(alignment.Direction), alignment.Description);
             }
             return text;
         }
@@ -240,7 +241,7 @@ namespace ToyBox {
             var text = "";
             var answerData = CollateAnswerData(answer, out var isRecursive);
             if (isRecursive) {
-                text += $" <size=75%>[Repeats]</size>";
+                text += " <size=75%>[Repeats]</size>".localize();
             }
             var results = new List<string>();
             foreach (var data in answerData) {
@@ -251,10 +252,11 @@ namespace ToyBox {
                 var line = new List<string>();
                 if (actions.Length > 0) {
                     line.AddRange(actions.SelectMany(action => PreviewUtilities.FormatActionAsList(action)
-                                                                               .Select(actionText => actionText == "" ? "EmptyAction" : actionText)));
+                                                                               .Select(actionText => actionText == "" ? "EmptyAction".localize() : actionText)));
                 }
                 if (alignment != null && alignment.Value > 0) {
-                    line.Add($"AlignmentShift({alignment.Direction}, {alignment.Value}, {alignment.Description})");
+                    line.Add("AlignmentShift({0}, {1})".FormatLocalized(
+                        UIUtility.GetAlignmentShiftDirectionText(alignment.Direction), alignment.Description));
                 }
                 if (cue is BlueprintCheck check) {
                     line.Add($"Check({check.Type}, DC {check.DC}, hidden {check.Hidden})");
@@ -331,7 +333,7 @@ namespace ToyBox {
                     solutionText.text += "\n";
                     var leader = kingdomEventView.Task.AssignedLeader;
                     if (leader == null) {
-                        solutionText.text += "<size=75%>Select a leader to preview results</size>";
+                        solutionText.text += "<size=75%>Select a leader to preview results</size>".localize();
                         return;
                     }
                     var blueprint = kingdomEventView.Blueprint;
@@ -360,7 +362,9 @@ namespace ToyBox {
 
                     if (bestEventResult != null) {
                         solutionText.text += "<size=50%>\n<size=75%>";
-                        solutionText.text += "Best Result: Leader " + bestLeader + " - Alignment " + bestAlignment + "\n";
+                        var leaderName = $"ToyBox.Crusade.Leader.{bestLeader}".localize(bestLeader.ToString());
+                        solutionText.text += "Best Result: Leader ".localize() + leaderName
+                            + " - Alignment ".localize() + UIUtility.GetAlignmentText(bestAlignment, addLineBreaks: false) + "\n";
 #if false
                         if (bestLeader == leader.Type && (leaderAlignmentMask & bestAlignment) != AlignmentMaskType.None) {
                             solutionText.text += "<color=#308014>";
@@ -395,7 +399,9 @@ namespace ToyBox {
                     if (!Main.Enabled) return;
                     if (Main.Settings.previewRandomEncounters) {
                         var blueprint = encounter.Blueprint;
-                        var text = $"\n<size=70%>Name: {blueprint.Name}\nType: {blueprint.Type}\nCR: {encounter.Blueprint.AvoidDC}</size>";
+                        var type = $"ToyBox.Encounter.Type.{blueprint.Type}".localize(blueprint.Type.ToString());
+                        var text = "\n<size=70%>Name: {0}\nType: {1}\nCR: {2}</size>"
+                            .FormatLocalized(blueprint.Name, type, blueprint.AvoidDC);
                         m_DescriptionRef(__instance).text += text;
                     }
                 } catch (Exception ex) {
@@ -426,7 +432,7 @@ namespace ToyBox {
                 if (showResults || showRestrictions) {
                     if (eventSolution.m_AvailConditions.HasConditions && showRestrictions) {
                         if (Settings.toggleIgnoreEventSolutionRestrictions && !eventSolution.IsAvail)
-                            extraText += $"\n<color=#005800><b>[Overridden]:</b></color> ";
+                            extraText += "\n<color=#005800><b>[Overridden]:</b></color> ".localize();
                         else
                             extraText += $"\n";
                         extraText += $"<color={color}[{string.Join(", ", eventSolution.m_AvailConditions.Conditions.Select(c => c.GetCaption())).MergeSpaces(true)}]</b></color>";
@@ -501,7 +507,8 @@ namespace ToyBox {
                         foreach (var result in eventResults) {
                             if (result.Actions != null && result.Actions.Actions.Length > 0)
                                 mechanicalDescription ??= "";
-                                mechanicalDescription += $"\n<size=67%><b>Results Preview   </b>\n{string.Join("\n", result.Actions.Actions.Select(c => c.GetCaption())).MergeSpaces(true)}</size>";
+                            mechanicalDescription += "\n<size=67%><b>Results Preview   </b>\n{0}</size>".FormatLocalized(
+                                string.Join("\n", result.Actions.Actions.Select(c => c.GetCaption())).MergeSpaces(true));
                         }
                     }
                 }
@@ -546,7 +553,7 @@ namespace ToyBox {
                                             where subEventSol.m_AvailConditions.HasConditions && subEventSol.m_AvailConditions.Conditions[0] is FlagUnlocked flagUnlockCond && sol.m_SuccessEffects.Actions.ToList().Find(act => act is UnlockFlag) is UnlockFlag intermediateFlagUnlocked && intermediateFlagUnlocked.flag == flagUnlockCond.ConditionFlag
                                             select subEventSol;
                             if (finalSols.Count() > 1)
-                                solStrings += " leads to\n".SizePercent(75);
+                                solStrings += " leads to\n".localize().SizePercent(75);
                             foreach (var endSolution in finalSols) {
                                 solStrings += $"    {endSolution.PreviewText()}\n";
                             }

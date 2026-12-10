@@ -105,6 +105,14 @@ namespace ToyBox {
                 }
             }
         }
+        private static string SizeTitle(Size size) {
+            var name = size.ToString();
+            var text = LocalizedTexts.Instance?.Sizes?.GetText(size);
+            return text != name && BlueprintExtensions.HasUsableGameText(text)
+                ? text
+                : $"ToyBox.Party.Size.{name}".localize(name);
+        }
+
         public static List<Action> OnStatsGUI(UnitEntityData ch) {
             List<Action> todo = new();
             using (HorizontalScope()) {
@@ -292,7 +300,7 @@ namespace ToyBox {
                         using (HorizontalScope()) {
                             Label("Size".localize(), Width(425));
                             var size = ch.Descriptor().State.Size;
-                            Label(RichText.Bold(RichText.Orange($"{size}")), Width(175));
+                            Label(RichText.Bold(RichText.Orange(SizeTitle(size))), Width(175));
                         }
                         Label("Pick size modifier to overwrite default.".localize());
                         Label("Pick none to stop overwriting.".localize());
@@ -304,7 +312,8 @@ namespace ToyBox {
                                 // Applying again in case the game decided to change the modifier. Since this is an OnGUI it'll still only happen if the GUI is open though.
                                 ch.Descriptor().State.Size = tmpSize;
                             }
-                            var names = Enum.GetNames(typeof(Kingmaker.Enums.Size)).Prepend("None").Select(name => name.localize()).ToArray();
+                            var names = ((Size[])Enum.GetValues(typeof(Size))).Select(SizeTitle)
+                                .Prepend("None".localize()).ToArray();
                             ActionSelectionGrid(
                                 ref tmp,
                                 names,

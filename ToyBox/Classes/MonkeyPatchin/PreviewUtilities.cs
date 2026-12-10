@@ -68,7 +68,7 @@ namespace ToyBox {
             if (action is RunActionHolder actionHolder) {
                 if (actionHolder.Holder.Get()?.Actions is { } subActions) {
                     var subActionList = FormatActions(subActions);
-                    caption = $"Run Action Holder({string.Join(", ", subActionList)})";
+                    caption = "Run Action Holder({0})".FormatLocalized(string.Join(", ", subActionList));
                 }
             } else {
                 caption = action?.GetCaption();
@@ -80,7 +80,7 @@ namespace ToyBox {
         public static string FormatActions(ActionList actions) => FormatActions(actions.Actions);
         public static string FormatActions(GameAction[] actions) => actions
                 .SelectMany(action => FormatActionAsList(action))
-                .Select(actionText => actionText == "" ? "EmptyAction" : actionText)
+                .Select(actionText => actionText == "" ? "EmptyAction".localize() : actionText)
                 .Join();
 
         public static string FormatConditions(Condition[] conditions) => conditions.Join(c => {
