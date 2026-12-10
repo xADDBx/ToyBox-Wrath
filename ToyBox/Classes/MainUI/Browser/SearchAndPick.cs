@@ -330,8 +330,16 @@ namespace ToyBox {
                             using (HorizontalScope()) {
                                 var actions = bp.GetActions().Where(action => action.canPerform(bp, selectedUnit)).ToList();
                                 int actionCount = actions.Count;
-                                int removeIndex = actions.FindIndex(action => action.Key == "Remove");
-                                int lockIndex = actions.FindIndex(action => action.Key == "Lock");
+                                int removeIndex = -1, lockIndex = -1, unlockIndex = -1;
+                                int actionIndex = 0;
+                                foreach (var action in actions) {
+                                    switch (action.Key) {
+                                        case "Remove" when removeIndex < 0: removeIndex = actionIndex; break;
+                                        case "Lock" when lockIndex < 0: lockIndex = actionIndex; break;
+                                        case "Unlock" when unlockIndex < 0: unlockIndex = actionIndex; break;
+                                    }
+                                    actionIndex++;
+                                }
                                 string title;
                                 if (removeIndex > -1 || lockIndex > -1) {
                                     title = GetTitle(bp, name => name.Cyan().Bold());
@@ -364,15 +372,11 @@ namespace ToyBox {
 #if DEBUG
                                         Label(flagBP.GetDescription().Green());
 #endif
-                                    } else {
-                                        // FIXME - perf bottleneck 
-                                        var unlockIndex = actions.FindIndex(action => action.Key == "Unlock");
-                                        if (unlockIndex >= 0) {
-                                            var unlockAction = actions[unlockIndex];
-                                            Space(240);
-                                            ActionButton(unlockAction.name, () => { unlockAction.action(bp, selectedUnit, repeatCount); }, Width(120));
-                                            Space(100);
-                                        }
+                                    } else if (unlockIndex >= 0) {
+                                        var unlockAction = actions[unlockIndex];
+                                        Space(240);
+                                        ActionButton(unlockAction.name, () => { unlockAction.action(bp, selectedUnit, repeatCount); }, Width(120));
+                                        Space(100);
                                     }
                                     remWidth -= 300;
                                 } else {
