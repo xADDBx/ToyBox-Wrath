@@ -81,9 +81,14 @@ namespace ToyBox.BagOfPatches {
     internal static partial class Tweaks {
         public static Settings Settings => Main.Settings;
         public static Player player => Game.Instance.Player;
-        private static readonly BlueprintGuid rage_barbarian = BlueprintGuid.Parse("df6a2cce8e3a9bd4592fb1968b83f730");
-        private static readonly BlueprintGuid rage_blood = BlueprintGuid.Parse("e3a0056eedac7754ca9a50603ba05177");
-        private static readonly BlueprintGuid rage_focused = BlueprintGuid.Parse("eccb3f963b3f425dac1f5f384927c3cc");
+        private static readonly List<String> rages = ["df6a2cce8e3a9bd4592fb1968b83f730", // Barbarian
+            "e3a0056eedac7754ca9a50603ba05177", // Bloodrager
+            "eccb3f963b3f425dac1f5f384927c3cc", // Focused Rage
+            "1ffa9228a248e234d86db2f0d72e1f9c", // Homebrew Archetype's Viking Rage
+            "f864393581c0f5543b7ca68a678568ee", // Homebrew Archetype's Wild Stalker Rage
+            "8c5ede12175a4827934acd5cc36d2fa3", // Expanded Content's Wyrm Singer Rage
+            // Insert modded guids here
+        ];
         private static readonly BlueprintGuid rage_demon = BlueprintGuid.Parse("260daa5144194a8ab5117ff568b680f5");
 
         //     private static bool CanCopySpell([NotNull] BlueprintAbility spell, [NotNull] Spellbook spellbook) => spellbook.Blueprint.CanCopyScrolls && !spellbook.IsKnown(spell) && spellbook.Blueprint.SpellList.Contains(spell);
@@ -289,9 +294,7 @@ namespace ToyBox.BagOfPatches {
                         }
                         if (flag && Settings.toggleEnterCombatAutoRage) {
                             foreach (var activatable in unit.ActivatableAbilities) {
-                                if (activatable.Blueprint.AssetGuid == rage_barbarian
-                                    || activatable.Blueprint.AssetGuid == rage_blood
-                                    || activatable.Blueprint.AssetGuid == rage_focused) {
+                                if (rages.Contains(activatable.Blueprint.AssetGuid.ToString())) {
                                     activatable.IsOn = true;
                                     break;
                                 }
