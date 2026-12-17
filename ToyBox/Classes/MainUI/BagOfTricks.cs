@@ -671,7 +671,11 @@ namespace ToyBox {
                         () => Toggle("Witch/Shaman: Cackling/Shanting Extends Hexes By 10 Min (Out Of Combat)".localize(), ref Settings.toggleExtendHexes),
                         () => Toggle("Allow Simultaneous Activatable Abilities (Like Judgements)".localize(), ref Settings.toggleAllowAllActivatable),
                         () => Toggle("Kineticist: Allow Gather Power Without Hands".localize(), ref Settings.toggleKineticistGatherPower),
-                        () => Toggle("Barbarian: Auto Start Rage When Entering Combat".localize(), ref Settings.toggleEnterCombatAutoRage),
+                        () => {
+                            Toggle("Barbarian: Auto Start Rage When Entering Combat".localize(), ref Settings.toggleEnterCombatAutoRage);
+                            Space(25);
+                            Label("Not just Barbarian Rage, includes Bloodrager/Focused rage, and a few modded rages.".localize().Green());
+                            },
                         () => Toggle("Demon: Auto Start Rage When Entering Combat".localize(), ref Settings.toggleEnterCombatAutoRageDemon),
                         () => Toggle("Magus: Always Allow Spell Combat".localize(), ref Settings.toggleAlwaysAllowSpellCombat),
                         () => { }
