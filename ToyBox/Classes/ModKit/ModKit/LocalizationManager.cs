@@ -128,7 +128,7 @@ namespace ModKit {
         public static HashSet<string> getLanguagesWithFile() {
             if (!_cacheFiles) {
                 if (Directory.Exists(_localFolderPath)) {
-                    foreach (var file in Directory.GetFiles(_localFolderPath)) {
+                    foreach (var file in Directory.GetFiles(_localFolderPath, "*.json")) {
                         var parts = file.Split(Path.DirectorySeparatorChar).Last().Split('.');
                         if (parts[1] == "json") {
                             _LanguageCache.Add(parts[0]);

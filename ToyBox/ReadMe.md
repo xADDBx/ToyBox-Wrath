@@ -38,6 +38,7 @@
   skip quests you don't want to do. Be warned this may break your game progression if used carelessly. 
     
 ### ToyBox Wrath - Ver 1.7.37 (Coming Soon)
+* (***ADDB***) Fix stray files in the Localization folder possibly causing the UI to break if they don't have an extension
 * (***ADDB***) Fix Dialog Tab sometimes throwing ArgumentOutOfRange
 * (***CascadingDragon***) Add modded rages to auto rage toggle
 * (***Mathemecat***) Search 'n Pick and the Enchantment Editor use the game's localized blueprint names and descriptions where available. Enchantments can also be found by internal name or asset ID.
