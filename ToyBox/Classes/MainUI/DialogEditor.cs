@@ -68,8 +68,9 @@ namespace ToyBox {
                 OnTitleGUI(title);
                 using (VerticalScope()) {
                     var displayText = cue.DisplayText;
-                    if (visited && displayText.Length > 50)
-                        displayText = displayText.StripHTML().Substring(0, 50) + "...";
+                    var stripped = displayText.StripHTML();
+                    if (visited && stripped.Length > 50)
+                        displayText = stripped.Substring(0, 50) + "...";
                     Label($"{RichText.Yellow(cue.GetDisplayName())} {RichText.Orange(displayText)}");
                     var resultsText = cue.ResultsText().StripHTML().Trim();
                     if (!resultsText.IsNullOrEmpty()) {
