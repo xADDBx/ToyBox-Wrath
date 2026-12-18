@@ -193,7 +193,7 @@ namespace ToyBox.classes.MainUI {
                                 Label(RichText.Bold(item.NameAndOwner(false)), Width(320));
                                 25.space();
                                 var bp = item.Blueprint;
-                                var blueprintRatingLabel = EnchantmentLabel("UI", "base blueprint rating", "Blueprint rating");
+                                var blueprintRatingLabel = EnchantmentLabel("UI", "base blueprint rating", "bp");
                                 Label("rating: ".localize() + $"{RichText.Bold(RichText.Orange(item.Rating().ToString()))} (" + blueprintRatingLabel + RichText.Cyan($":{RichText.Bold(RichText.Orange(bp.Rating().ToString()))})"));
                                 using (HorizontalScope()) {
                                     var modifiers = bp.Attributes().Select(property => EnchantmentLabel("Property", property, property));

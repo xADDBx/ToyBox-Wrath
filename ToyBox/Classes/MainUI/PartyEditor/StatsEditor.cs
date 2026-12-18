@@ -107,6 +107,7 @@ namespace ToyBox {
         }
         private static string SizeTitle(Size size) {
             var name = size.ToString();
+            // GetText can return the enum name (e.g. "Fine") for a missing size entry.
             var text = LocalizedTexts.Instance?.Sizes?.GetText(size);
             return text != name && BlueprintExtensions.HasUsableGameText(text)
                 ? text

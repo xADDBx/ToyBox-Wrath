@@ -219,6 +219,10 @@ namespace ToyBox {
                                  text + ((!text.Empty()) ? " " : string.Empty) + answer.DisplayText);
         }
 
+        private static string AlignmentDirectionText(AlignmentShiftDirection direction) {
+            var text = UIUtility.GetAlignmentShiftDirectionText(direction)?.ToString();
+            return BlueprintExtensions.HasUsableGameText(text) ? text : direction.ToString();
+        }
 
         public static string ResultsText(this BlueprintCue cue) {
             if (cue == null) return "";
@@ -231,8 +235,8 @@ namespace ToyBox {
                 text += $" \n<size=75%>[{result}]</size>";
             }
             if (alignment != null && alignment.Value > 0) {
-                text += " \n<size=75%>[AlignmentShift {0} - {1}]</size>"
-                    .FormatLocalized(UIUtility.GetAlignmentShiftDirectionText(alignment.Direction), alignment.Description);
+                text += " \n<size=75%>[AlignmentShift {0} by {1} - {2}]</size>"
+                    .FormatLocalized(AlignmentDirectionText(alignment.Direction), alignment.Value, alignment.Description);
             }
             return text;
         }
@@ -255,8 +259,8 @@ namespace ToyBox {
                                                                                .Select(actionText => actionText == "" ? "EmptyAction".localize() : actionText)));
                 }
                 if (alignment != null && alignment.Value > 0) {
-                    line.Add("AlignmentShift({0}, {1})".FormatLocalized(
-                        UIUtility.GetAlignmentShiftDirectionText(alignment.Direction), alignment.Description));
+                    line.Add("AlignmentShift({0}, {1}, {2})".FormatLocalized(
+                        AlignmentDirectionText(alignment.Direction), alignment.Value, alignment.Description));
                 }
                 if (cue is BlueprintCheck check) {
                     line.Add($"Check({check.Type}, DC {check.DC}, hidden {check.Hidden})");

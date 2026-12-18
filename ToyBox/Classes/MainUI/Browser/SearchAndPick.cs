@@ -166,10 +166,9 @@ namespace ToyBox {
         public static NamedTypeFilter selectedTypeFilter = null;
 
         internal static string GetCategoryCaption(string scope, string key) {
-            var caption = $"ToyBox.Search.Category.{scope}.{key}".localize(key);
-            if (caption != key) return caption;
-            if (scope == "Units CR" && key.StartsWith("CR ", StringComparison.Ordinal) &&
-                int.TryParse(key.Substring(3), out var rating)) return "CR {0}".FormatLocalized(rating);
+            var caption = $"ToyBox.Search.Category.{scope}.{key}".localize("");
+            if (caption.Length > 0) return caption;
+            if (key.StartsWith("CR ", StringComparison.Ordinal)) return "CR {0}".FormatLocalized(key.Substring(3));
             if (!key.StartsWith("<color=orange>", StringComparison.Ordinal)) return key;
             var attribute = VisibleGameText(key);
             if (key != attribute.Orange()) return key;
