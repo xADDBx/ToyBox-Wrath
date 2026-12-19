@@ -50,28 +50,28 @@ namespace ToyBox {
             var flags = Game.Instance.Player.UnlockableFlags;
 
             // Features
-            BlueprintAction.Register<BlueprintFeature>("Add".localize(),
+            BlueprintAction.Register<BlueprintFeature>("Add",
                                                        (bp, ch, n, index) => ch.Progression.Features.AddFeature(bp),
                                                        (bp, ch, index) => !ch.Progression.Features.HasFact(bp));
 
-            BlueprintAction.Register<BlueprintFeature>("Remove".localize(),
+            BlueprintAction.Register<BlueprintFeature>("Remove",
                                                        (bp, ch, n, index) => ch.Progression.Features.RemoveFact(bp),
                                                        (bp, ch, index) => ch.Progression.Features.HasFact(bp));
-            BlueprintAction.Register<BlueprintFeature>("<".localize(),
+            BlueprintAction.Register<BlueprintFeature>("<",
                                            (bp, ch, n, index) => ch.Progression.Features.GetFact(bp)?.RemoveRank(),
                                            (bp, ch, index) => {
                                                var feature = ch.Progression.Features.GetFact(bp);
                                                return feature?.GetRank() > 1;
                                            });
 
-            BlueprintAction.Register<BlueprintFeature>(">".localize(),
+            BlueprintAction.Register<BlueprintFeature>(">",
                                                        (bp, ch, n, index) => ch.Progression.Features.GetFact(bp)?.AddRank(),
                                                        (bp, ch, index) => {
                                                            var feature = ch.Progression.Features.GetFact(bp);
                                                            return feature != null && feature.GetRank() < feature.Blueprint.Ranks;
                                                        });
             // Paramaterized Feature
-            BlueprintAction.Register<BlueprintParametrizedFeature>("Add".localize(),
+            BlueprintAction.Register<BlueprintParametrizedFeature>("Add",
                  (bp, ch, n, index) => {
                      int itemIndex;
                      if (Main.tabs[Main.Settings.selectedTab].action == SearchAndPick.OnGUI) {
@@ -93,7 +93,7 @@ namespace ToyBox {
                     var existing = ch?.Descriptor?.Unit?.Facts?.Get<Feature>(i => i.Blueprint == bp && i.Param == value);
                     return existing == null;
                 });
-            BlueprintAction.Register<BlueprintParametrizedFeature>("Remove".localize(),
+            BlueprintAction.Register<BlueprintParametrizedFeature>("Remove",
                 (bp, ch, n, index) => {
                     int itemIndex;
                     if (Main.tabs[Main.Settings.selectedTab].action == SearchAndPick.OnGUI) {
@@ -118,7 +118,7 @@ namespace ToyBox {
                     return existing != null;
                 });
             // Feature Selection
-            BlueprintAction.Register<BlueprintFeatureSelection>("Add".localize(),
+            BlueprintAction.Register<BlueprintFeatureSelection>("Add",
                  (bp, ch, n, index) => {
                      int itemIndex;
                      if (Main.tabs[Main.Settings.selectedTab].action == SearchAndPick.OnGUI) {
@@ -147,7 +147,7 @@ namespace ToyBox {
                     }
                     return true;
                 });
-            BlueprintAction.Register<BlueprintFeatureSelection>("Rem. All".localize(),
+            BlueprintAction.Register<BlueprintFeatureSelection>("Rem. All",
                 (bp, ch, n, index) => {
                     var progression = ch?.Descriptor?.Progression;
                     int itemIndex;
@@ -189,11 +189,11 @@ namespace ToyBox {
                 });
 
             // Facts
-            BlueprintAction.Register<BlueprintUnitFact>("Add".localize(),
+            BlueprintAction.Register<BlueprintUnitFact>("Add",
                                                        (bp, ch, n, index) => ch.AddFact(bp),
                                                        (bp, ch, index) => !ch.Facts.List.Select(f => f.Blueprint).Contains(bp));
 
-            BlueprintAction.Register<BlueprintUnitFact>("Remove".localize(),
+            BlueprintAction.Register<BlueprintUnitFact>("Remove",
                                                        (bp, ch, n, index) => ch.RemoveFact(bp),
                                                        (bp, ch, index) => ch.Facts.List.Select(f => f.Blueprint).Contains(bp));
 
@@ -208,15 +208,15 @@ namespace ToyBox {
             //    );
 
             // Spellbooks
-            BlueprintAction.Register<BlueprintSpellbook>("Add".localize(),
+            BlueprintAction.Register<BlueprintSpellbook>("Add",
                                                          (bp, ch, n, index) => ch.Descriptor().DemandSpellbook(bp),
                                                          (bp, ch, index) => ch.Descriptor().Spellbooks.All(sb => sb.Blueprint != bp));
 
-            BlueprintAction.Register<BlueprintSpellbook>("Remove".localize(),
+            BlueprintAction.Register<BlueprintSpellbook>("Remove",
                                                          (bp, ch, n, index) => ch.Descriptor().DeleteSpellbook(bp),
                                                          (bp, ch, index) => ch.Descriptor().Spellbooks.Any(sb => sb.Blueprint == bp));
 
-            BlueprintAction.Register<BlueprintSpellbook>(">".localize(),
+            BlueprintAction.Register<BlueprintSpellbook>(">",
                                                          (bp, ch, n, index) => {
                                                              try {
                                                                  var spellbook = ch.Descriptor().Spellbooks.FirstOrDefault(sb => sb.Blueprint == bp);
@@ -230,64 +230,64 @@ namespace ToyBox {
                                                          },
                                                          (bp, ch, index) => ch.Descriptor().Spellbooks.Any(sb => sb.Blueprint == bp && sb.CasterLevel < bp.MaxSpellLevel));
             // Abilities
-            BlueprintAction.Register<BlueprintAbility>("Add".localize(),
+            BlueprintAction.Register<BlueprintAbility>("Add",
                                                        (bp, ch, n, index) => ch.AddAbility(bp),
                                                        (bp, ch, index) => ch.CanAddAbility(bp));
 
-            BlueprintAction.Register<BlueprintAbility>("At Will".localize(),
+            BlueprintAction.Register<BlueprintAbility>("At Will",
                                                        (bp, ch, n, index) => ch.AddSpellAsAbility(bp),
                                                        (bp, ch, index) => ch.CanAddSpellAsAbility(bp));
 
-            BlueprintAction.Register<BlueprintAbility>("Remove".localize(),
+            BlueprintAction.Register<BlueprintAbility>("Remove",
                                                        (bp, ch, n, index) => ch.RemoveAbility(bp),
                                                        (bp, ch, index) => ch.HasAbility(bp));
 
             // Buffs
-            BlueprintAction.Register<BlueprintBuff>("Add".localize(),
+            BlueprintAction.Register<BlueprintBuff>("Add",
                                                     (bp, ch, n, index) => GameHelper.ApplyBuff(ch, bp),
                                                     (bp, ch, index) => !ch.Descriptor().Buffs.HasFact(bp));
 
-            BlueprintAction.Register<BlueprintBuff>("Remove".localize(),
+            BlueprintAction.Register<BlueprintBuff>("Remove",
                                                     (bp, ch, n, index) => ch.Descriptor().RemoveFact(bp),
                                                     (bp, ch, index) => ch.Descriptor().Buffs.HasFact(bp));
 
-            BlueprintAction.Register<BlueprintBuff>("<".localize(),
+            BlueprintAction.Register<BlueprintBuff>("<",
                                                     (bp, ch, n, index) => ch.Descriptor().Buffs.GetFact(bp)?.RemoveRank(),
                                                     (bp, ch, index) => {
                                                         var buff = ch.Descriptor().Buffs.GetFact(bp);
                                                         return buff?.GetRank() > 1;
                                                     });
 
-            BlueprintAction.Register<BlueprintBuff>(">".localize(),
+            BlueprintAction.Register<BlueprintBuff>(">",
                                                     (bp, ch, n, index) => ch.Descriptor().Buffs.GetFact(bp)?.AddRank(),
                                                     (bp, ch, index) => {
                                                         var buff = ch.Descriptor().Buffs.GetFact(bp);
                                                         return buff != null && buff?.GetRank() < buff.Blueprint.Ranks;
                                                     });
             // Kingdom Bufs
-            BlueprintAction.Register<BlueprintKingdomBuff>("Add".localize(),
+            BlueprintAction.Register<BlueprintKingdomBuff>("Add",
                                                        (bp, ch, n, index) => KingdomState.Instance?.AddBuff(bp, null, null, 0),
                                                        (bp, ch, index) => (KingdomState.Instance != null) && !KingdomState.Instance.ActiveBuffs.HasFact(bp));
 
-            BlueprintAction.Register<BlueprintKingdomBuff>("Remove".localize(),
+            BlueprintAction.Register<BlueprintKingdomBuff>("Remove",
                                                        (bp, ch, n, index) => KingdomState.Instance?.ActiveBuffs.RemoveFact(bp),
                                                        (bp, ch, index) => (KingdomState.Instance != null) && KingdomState.Instance.ActiveBuffs.HasFact(bp));
 
             // GlobalSpells
-            BlueprintAction.Register<BlueprintGlobalMagicSpell>("Add".localize(),
+            BlueprintAction.Register<BlueprintGlobalMagicSpell>("Add",
                                                        (bp, ch, n, index) => Game.Instance.Player.GlobalMapSpellsManager.AddSpell(bp),
                                                        (bp, ch, index) => !Game.Instance.Player.GlobalMapSpellsManager.m_SpellBook.HasItem(x => x.BlueprintGuid == bp.AssetGuid));
 
-            BlueprintAction.Register<BlueprintGlobalMagicSpell>("Remove".localize(),
+            BlueprintAction.Register<BlueprintGlobalMagicSpell>("Remove",
                                                                 (bp, ch, n, index) => Game.Instance.Player.GlobalMapSpellsManager.RemoveSpell(bp),
                                                                 (bp, ch, index) => Game.Instance.Player.GlobalMapSpellsManager.m_SpellBook.HasItem(x => x.BlueprintGuid == bp.AssetGuid));
             // Ability Resources
 
-            BlueprintAction.Register<BlueprintAbilityResource>("Add".localize(),
+            BlueprintAction.Register<BlueprintAbilityResource>("Add",
                 (bp, ch, n, index) => ch.Resources.Add(bp, true),
                 (bp, ch, index) => !ch.Resources.ContainsResource(bp));
 
-            BlueprintAction.Register<BlueprintAbilityResource>("Remove".localize(),
+            BlueprintAction.Register<BlueprintAbilityResource>("Remove",
                 (bp, ch, n, index) => ch.Resources.Remove(bp),
                 (bp, ch, index) => ch.Resources.ContainsResource(bp));
 
@@ -295,32 +295,32 @@ namespace ToyBox {
 
 
             // BlueprintActivatableAbility
-            BlueprintAction.Register<BlueprintActivatableAbility>("Add".localize(),
+            BlueprintAction.Register<BlueprintActivatableAbility>("Add",
                                                                   (bp, ch, n, index) => ch.Descriptor().AddFact(bp),
                                                                   (bp, ch, index) => !ch.Descriptor().HasFact(bp));
 
-            BlueprintAction.Register<BlueprintActivatableAbility>("Remove".localize(),
+            BlueprintAction.Register<BlueprintActivatableAbility>("Remove",
                                                                   (bp, ch, n, index) => ch.Descriptor().RemoveFact(bp),
                                                                   (bp, ch, index) => ch.Descriptor().HasFact(bp));
             // Teleport
-            BlueprintAction.Register<BlueprintGlobalMap>("Teleport".localize(), (map, ch, n, index) => Teleport.To(map));
-            BlueprintAction.Register<BlueprintGlobalMapPoint>("Teleport".localize(), (globalMapPoint, ch, n, index) => Teleport.To(globalMapPoint));
+            BlueprintAction.Register<BlueprintGlobalMap>("Teleport", (map, ch, n, index) => Teleport.To(map));
+            BlueprintAction.Register<BlueprintGlobalMapPoint>("Teleport", (globalMapPoint, ch, n, index) => Teleport.To(globalMapPoint));
 
             // Army
-            BlueprintAction.Register<BlueprintArmyPreset>("Add Friendly".localize(), (bp, ch, n, l) => {
+            BlueprintAction.Register<BlueprintArmyPreset>("Add Friendly", (bp, ch, n, l) => {
                 Actions.CreateArmy(bp, true);
             });
-            BlueprintAction.Register<BlueprintArmyPreset>("Add Hostile".localize(), (bp, ch, n, l) => {
+            BlueprintAction.Register<BlueprintArmyPreset>("Add Hostile", (bp, ch, n, l) => {
                 Actions.CreateArmy(bp, false);
             });
 
             // ArmyGeneral
-            BlueprintAction.Register<BlueprintLeaderSkill>("Add".localize(),
+            BlueprintAction.Register<BlueprintLeaderSkill>("Add",
                 (bp, ch, n, l) => Actions.AddSkillToLeader(bp),
                 (bp, ch, index) => Actions.LeaderSelected(bp) && !Actions.LeaderHasSkill(bp));
 
             // ArmyGeneral
-            BlueprintAction.Register<BlueprintLeaderSkill>("Remove".localize(),
+            BlueprintAction.Register<BlueprintLeaderSkill>("Remove",
                 (bp, ch, n, l) => Actions.RemoveSkillFromLeader(bp),
                 (bp, ch, index) => Actions.LeaderSelected(bp) && Actions.LeaderHasSkill(bp));
         }

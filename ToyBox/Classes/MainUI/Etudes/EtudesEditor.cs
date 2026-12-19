@@ -189,6 +189,11 @@ namespace ToyBox {
         }
 
         private static HashSet<BlueprintGuid> enclosingEtudes = new();
+        private static string ConditionResultCaption(bool result) {
+            var fallback = result.ToString();
+            return $"ToyBox.Etudes.Condition.{fallback}".localize(fallback);
+        }
+
         private static void DrawEtude(BlueprintGuid etudeID, EtudeInfo etude, int indent) {
             if (enclosingEtudes.Contains(etudeID)) return;
             var viewPort = ummRect;
@@ -216,8 +221,8 @@ namespace ToyBox {
                         using (HorizontalScope(Width(310))) {
                             var actions = etude.Blueprint.GetActions().Where(action => action.canPerform(etude.Blueprint, null));
                             foreach (var action in actions) {
-                                actionLookup[action.name] = action;
-                                ActionButton(action.name, () => toValues[action.name] = etude.Blueprint, Width(150));
+                                actionLookup[action.Key] = action;
+                                ActionButton(action.name, () => toValues[action.Key] = etude.Blueprint, Width(150));
                             }
                         }
                         Indent(indent);
@@ -259,7 +264,7 @@ namespace ToyBox {
                         //}
 
                         Space(100);
-                        Label(RichText.Yellow(etude.State.ToString()), Width(125));
+                        Label(RichText.Yellow($"ToyBox.Etudes.State.{etude.State}".localize(etude.State.ToString())), Width(125));
                         Space(-2);
                         Space(25);
                         if (EtudeValidationProblem(etudeID, etude) is { } reason) {
@@ -317,12 +322,15 @@ namespace ToyBox {
                                             Space(0);
                                         }
                                         Space(25);
-                                        if (element is Condition condition)
-                                            Label($"{RichText.Cyan(element.GetType().Name)} : {RichText.Orange(condition.CheckCondition().ToString())}", Width(250));
-                                        else if (element is Conditional conditional)
-                                            Label($"{RichText.Cyan(element.GetType().Name)} : {RichText.Orange(conditional.ConditionsChecker.Check().ToString())} - {RichText.Yellow(string.Join(", ", (IEnumerable<string>)conditional.ConditionsChecker.Conditions.Select(c => c.GetCaption())))}", Width(250));
-                                        else
+                                        if (element is Condition condition) {
+                                            var caption = ConditionResultCaption(condition.CheckCondition());
+                                            Label($"{RichText.Cyan(condition.ConditionTypeCaption())} : {RichText.Orange(caption)}", Width(250));
+                                        } else if (element is Conditional conditional) {
+                                            var caption = ConditionResultCaption(conditional.ConditionsChecker.Check());
+                                            Label($"{RichText.Cyan(element.GetType().Name)} : {RichText.Orange(caption)} - {RichText.Yellow(string.Join(", ", (IEnumerable<string>)conditional.ConditionsChecker.Conditions.Select(c => c.GetCaption())))}", Width(250));
+                                        } else {
                                             Label(RichText.Cyan(element.GetType().Name), Width(250));
+                                        }
                                         if (element is AnotherEtudeOfGroupIsPlaying otherGroup)
                                             Label($"{conflictCount}", Width(50));
                                         else
@@ -532,21 +540,22 @@ namespace ToyBox {
             }
         }
 
-        // Not localizing this beacuse I doubt doing that is meaningful in any way.
         private static string EtudeValidationProblem(BlueprintGuid etudeID, EtudeInfo etude) {
             if (etude.ChainedTo == BlueprintGuid.Empty && etude.LinkedTo == BlueprintGuid.Empty)
-                return "Chained/Linked to Nothing";
+                return "Chained/Linked to Nothing".localize();
 
             foreach (var chained in etude.ChainedId) {
                 var chainedEtude = loadedEtudes[chained];
                 if (chainedEtude.ParentId != etude.ParentId)
-                    return $"Chained etude {chainedEtude.Name} ({chainedEtude.Blueprint.AssetGuid}) has different parent: {chainedEtude.ParentId} than {etude.Name} parent: {etude.ParentId}";
+                    return "Chained etude {0} ({1}) has different parent: {2} than {3} parent: {4}"
+                        .FormatLocalized(chainedEtude.Name, chainedEtude.Blueprint.AssetGuid, chainedEtude.ParentId, etude.Name, etude.ParentId);
             }
 
             foreach (var linked in etude.LinkedId) {
                 var linkedEtude = loadedEtudes[linked];
                 if (linkedEtude.ParentId != etude.ParentId && loadedEtudes[linked].ParentId != etudeID)
-                    return $"Linked to child {linkedEtude.Name} ({linkedEtude.Blueprint.AssetGuid}) with different parent: {linkedEtude.ParentId} than {etude.Name} parent {etude.ParentId}";
+                    return "Linked to child {0} ({1}) with different parent: {2} than {3} parent {4}"
+                        .FormatLocalized(linkedEtude.Name, linkedEtude.Blueprint.AssetGuid, linkedEtude.ParentId, etude.Name, etude.ParentId);
             }
 
             return null;

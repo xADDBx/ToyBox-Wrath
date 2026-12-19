@@ -1,5 +1,4 @@
 using HarmonyLib;
-using Kingmaker.Blueprints.Root;
 using Kingmaker.UI.Common;
 using Kingmaker.UI.MVVM._PCView.Slots;
 using ModKit;
@@ -75,24 +74,7 @@ namespace ToyBox.Inventory {
         private static void ReloadSorterOptions(this ItemsFilterPCView filterView) {
             if (!Settings.toggleEnhancedInventory) return;
             filterView.m_Sorter.ClearOptions();
-            List<string> options = new List<string>();
-
-            foreach (var flag in EnumHelper.ValidSorterCategories) {
-                if (Settings.InventoryItemSorterOptions.HasFlag(flag)
-                    && EnhancedInventory.SorterCategoryMap.TryGetValue(flag, out var entry)
-                   ) {
-                    (int index, string text) = entry;
-                    if (text == null) {
-                        //Mod.Log($"adding {flag} : {text}");
-                        text = LocalizedTexts.Instance.ItemsFilter.GetText((ItemsFilter.SorterType)index);
-                        EnhancedInventory.SorterCategoryMap[flag] = (index, text);
-                    }
-                    //Mod.Log($"flag: {flag} - text: {text}");
-                    options.Add(text);
-                }
-            }
-
-            filterView.m_Sorter.AddOptions(options);
+            filterView.m_Sorter.AddOptions(EnhancedInventory.SorterOptions());
         }
 
         // Adds the sorters to the dropdown.

@@ -108,8 +108,8 @@ namespace ToyBox {
                 // get nodes (features / race)
                 foreach (var feature in progression.Features.Enumerable) {
                     var name = feature.Name;
-                    if (name == null || name.Length == 0)
-                        name = feature.Blueprint.name;
+                    if (!BlueprintExtensions.HasUsableGameText(name))
+                        name = feature.Blueprint.GetDisplayName();
                     //Main.Log($"feature: {name}");
                     var source = feature.m_Source;
                     //Main.Log($"source: {source}");
@@ -121,7 +121,7 @@ namespace ToyBox {
 
                 // get nodes (classes)
                 foreach (var characterClass in progression.Classes.Select(item => item.CharacterClass)) {
-                    normalNodes.Add(characterClass, new FeatureNode(characterClass.Name, 0, characterClass, null));
+                    normalNodes.Add(characterClass, new FeatureNode(characterClass.GetDisplayName(), 0, characterClass, null));
                 }
 
                 // set source selection
@@ -142,7 +142,7 @@ namespace ToyBox {
                             } else {
                                 // missing child
                                 normalNodes.Add(feature,
-                                    new FeatureNode(string.Empty, level, feature, selection.Blueprint) { IsMissing = true });
+                                    new FeatureNode(feature.GetDisplayName(), level, feature, selection.Blueprint) { IsMissing = true });
                             }
                         }
                     }
@@ -156,7 +156,7 @@ namespace ToyBox {
                         parent.ChildNodes.Add(node);
                     } else {
                         // missing parent
-                        parent = new FeatureNode(string.Empty, 0, node.Source, null) { IsMissing = true };
+                        parent = new FeatureNode(node.Source.GetDisplayName(), 0, node.Source, null) { IsMissing = true };
                         parent.ChildNodes.Add(node);
                         normalNodes.Add(parent.Blueprint, parent);
                         RootNodes.Add(parent);

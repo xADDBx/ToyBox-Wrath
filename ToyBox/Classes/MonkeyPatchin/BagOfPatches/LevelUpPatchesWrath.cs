@@ -149,7 +149,7 @@ namespace ToyBox.BagOfPatches {
         [HarmonyPatch(typeof(CharSheetCommonLevel), nameof(CharSheetCommonLevel.Initialize))]
         private static class CharSheetCommonLevel_FixExperienceBar_Patch {
             public static void Postfix(UnitProgressionData data, ref CharSheetCommonLevel __instance) {
-                __instance.Level.text = "Level " + data.CharacterLevel;
+                __instance.Level.text = "Level {0}".FormatLocalized(data.CharacterLevel);
                 var nextLevel = data.ExperienceTable.Bonuses[data.CharacterLevel + 1];
                 var currentLevel = data.ExperienceTable.Bonuses[data.CharacterLevel];
                 var experience = data.Experience;
