@@ -7,7 +7,6 @@ using Kingmaker.UI.MVVM._PCView.Slots;
 using Kingmaker.UI.MVVM._PCView.Vendor;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using ModKit;
 using UniRx;
 using UnityEngine;
@@ -51,10 +50,7 @@ namespace ToyBox {
 #if true
             // Add options to the dropdown...
 
-            var options = EnumHelper.ValidFilterCategories
-                .Where(flag => Main.Settings.SearchFilterCategories.HasFlag(flag))
-                .Select(flag => EnhancedInventory.FilterTitle(flag, legacySearch: true)).ToList();
-
+            var options = EnhancedInventory.FilterOptions();
             m_search_bar.Dropdown.AddOptions(options);
             m_search_bar.UpdatePlaceholder();
 

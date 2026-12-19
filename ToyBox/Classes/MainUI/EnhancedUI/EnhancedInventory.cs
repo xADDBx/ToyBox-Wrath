@@ -70,20 +70,11 @@ namespace ToyBox {
                 ?? flag.ToString().localize();
         }
 
-        internal static string FilterTitle(FilterCategories flag, bool legacySearch = false) {
+        internal static string FilterTitle(FilterCategories flag) {
             var entry = FilterCategoryMap[flag];
             if (entry.titleKey is { } key) return key.localize(key);
-            var type = (ItemsFilter.FilterType)entry.index;
-            if (legacySearch) {
-                // The legacy search bar uses these three native labels in a different order.
-                type = type switch {
-                    ItemsFilter.FilterType.Ingredients => ItemsFilter.FilterType.NonUsable,
-                    ItemsFilter.FilterType.Usable => ItemsFilter.FilterType.Ingredients,
-                    ItemsFilter.FilterType.NonUsable => ItemsFilter.FilterType.Usable,
-                    _ => type
-                };
-            }
-            return Game.Instance?.BlueprintRoot?.LocalizedTexts?.ItemsFilter?.GetText(type) ?? flag.ToString().localize();
+            return Game.Instance?.BlueprintRoot?.LocalizedTexts?.ItemsFilter?.GetText((ItemsFilter.FilterType)entry.index)
+                ?? flag.ToString().localize();
         }
 
         internal static List<string> SorterOptions() => EnumHelper.ValidSorterCategories
@@ -92,7 +83,7 @@ namespace ToyBox {
 
         internal static List<string> FilterOptions() => EnumHelper.ValidFilterCategories
             .Where(flag => Settings.SearchFilterCategories.HasFlag(flag) && FilterCategoryMap.ContainsKey(flag))
-            .Select(flag => FilterTitle(flag)).ToList();
+            .Select(FilterTitle).ToList();
 
         public static readonly RemappableInt FilterMapper = new RemappableInt();
         public static readonly RemappableInt SorterMapper = new RemappableInt();
