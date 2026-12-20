@@ -228,6 +228,12 @@ namespace ModKit {
             return items[selectedIndex];
         }
 
+        private static bool MatchesPickerSearch<T>(T item, Func<T, string?> titler, string query) where T : class {
+            var technical = item is Type type ? type.FullName : item as string;
+            return technical?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                titler(item)?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         // GridPicker
 
         public static bool GridPicker<T>(
@@ -253,8 +259,8 @@ namespace ModKit {
                     () => { },
                     xCols == 1 ? options : new GUILayoutOption[] { Width(300) });
                 if (searchText?.Length > 0) {
-                    var searchStr = searchText.ToLower();
-                    items = items.Where(i => titler(i).ToLower().Contains(searchStr)).ToList();
+                    var query = searchText;
+                    items = items.Where(i => MatchesPickerSearch(i, titler, query)).ToList();
                 }
             }
             var selectedItemIndex = items.IndexOf(selected);
@@ -360,8 +366,8 @@ namespace ModKit {
             using (VerticalScope(GUI.skin.box)) {
                 10.space();
                 if (items != null) {
-                    var fittingItems = items.Where(i => i.ToString().ToLower().Contains(text.ToLower()));
-                    var itemCount = fittingItems.Count();
+                    var fittingItems = string.IsNullOrEmpty(text) ? items : items.FindAll(i => MatchesPickerSearch(i, titler, text));
+                    var itemCount = fittingItems.Count;
                     var totalPages = (int)Math.Ceiling((double)itemCount / pageSize);
                     using (HorizontalScope()) {
                         Label("Limit".localize(), ExpandWidth(false));
@@ -398,7 +404,7 @@ namespace ModKit {
                     var offset = Math.Min(itemCount, (currentPage - 1) * pageSize);
                     var limit = Math.Min(pageSize, Math.Max(itemCount, itemCount - pageSize));
                     var empty = string.Empty;
-                    return VPicker(title, ref selected, fittingItems.ToList().Skip(offset).Take(limit).ToList(), unselectedTitle, titler, ref searchText, options);
+                    return VPicker(title, ref selected, fittingItems.Skip(offset).Take(limit).ToList(), unselectedTitle, titler, ref searchText, options);
                 } else {
                     return VPicker(title, ref selected, items, unselectedTitle, titler, ref searchText, options);
                 }

@@ -20,7 +20,7 @@ public static class PatchListUI {
                     Space(50);
                     Label("PatchId".localize().Green(), Width(300));
                     Space(50);
-                    Label("Applied?".Green());
+                    Label("Applied?".localize().Green());
                 },
                 (patch, maybePatch) => {
                     var bp = ResourcesLibrary.BlueprintsCache.Load(BlueprintGuid.Parse(patch.BlueprintGuid));

@@ -98,6 +98,23 @@ namespace ModKit {
                 return localizedString != null ? localizedString : key;
             }
         }
+
+        // Dynamic caption keys should never appear in the UI or the missing-key export.
+        internal static string localize(this string key, string fallback) {
+            if (!isEnabled || string.IsNullOrWhiteSpace(key)) return fallback;
+            if (_local?.Strings?.TryGetValue(key, out var selected) == true && !string.IsNullOrWhiteSpace(selected)) return selected;
+            if (_localDefault?.Strings?.TryGetValue(key, out var english) == true && !string.IsNullOrWhiteSpace(english)) return english;
+            return fallback;
+        }
+
+        internal static string FormatLocalized(this string source, params object[] values) {
+            try {
+                return string.Format(source.localize(source), values);
+            } catch (FormatException) {
+                return string.Format(source, values);
+            }
+        }
+
         public static Language Import(Action<Exception> onError = null) {
             try {
                 if (File.Exists(FilePath + _fileEnding)) {
