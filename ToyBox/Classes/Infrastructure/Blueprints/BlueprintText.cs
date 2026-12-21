@@ -1,6 +1,7 @@
 // Copyright (c) ToyBox contributors - License: MIT
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
+using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.Blueprints.Items;
 using Kingmaker.Blueprints.Items.Ecnchantments;
@@ -8,6 +9,9 @@ using Kingmaker.Blueprints.Items.Armors;
 using Kingmaker.Blueprints.Quests;
 using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.UI;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Buffs.Blueprints;
 using ModKit;
 using System;
 using System.Collections.Concurrent;
@@ -19,7 +23,7 @@ namespace ToyBox {
         private static readonly BlueprintGuid KissOfVampire = BlueprintGuid.Parse("67bc5a6205dc3c2429bad2a038c61b95");
         private static readonly BlueprintGuid BrokenGreatsword = BlueprintGuid.Parse("b60252a8ae028ba498340199f48ead67");
         private static readonly BlueprintGuid ReforgedGreatsword = BlueprintGuid.Parse("fb379e61500421143b52c739823b4082");
-        private static bool CanCacheText => GameText.CurrentPack != null;
+        private static bool CanCacheText => GameText.CurrentPack != null && ModKit.LocalizationManager.isEnabled;
         private static ConcurrentDictionary<SimpleBlueprint, BlueprintName> names = new();
         private static ConcurrentDictionary<SimpleBlueprint, string> descriptions = new();
 
@@ -41,6 +45,22 @@ namespace ToyBox {
             return trimmed != "<null>" && !trimmed.StartsWith("[unknown key:", StringComparison.Ordinal);
         }
 
+        private static string? SupplementalText(SimpleBlueprint bp, string field) {
+            if (!CanCacheText) return null;
+            var scope = bp switch {
+                BlueprintItemEnchantment => "Enchantment",
+                BlueprintAbilityResource => "Resource",
+                BlueprintRace => "Race",
+                BlueprintBuff => "Buff",
+                BlueprintFeature => "Feature",
+                BlueprintAbility or BlueprintActivatableAbility => "Ability",
+                BlueprintItem => "Item",
+                _ => null
+            };
+            return scope == null ? null : ModKit.LocalizationManager.GetRegisteredText(
+                $"ToyBox.{scope}.{field}.{bp.AssetGuid}", HasUsableGameText);
+        }
+
         private sealed class BlueprintName {
             internal readonly string Display, Plain;
             internal readonly bool HasDisplay;
@@ -49,6 +69,11 @@ namespace ToyBox {
             internal BlueprintName(SimpleBlueprint bp, string source) {
                 var plain = VisibleGameText(source);
                 HasDisplay = IsUsableVisibleText(plain);
+                if (!HasDisplay && SupplementalText(bp, "Name") is string name) {
+                    source = name;
+                    plain = VisibleGameText(name);
+                    HasDisplay = true;
+                }
                 Display = HasDisplay ? source : bp.name ?? "";
                 Plain = HasDisplay ? plain : VisibleGameText(Display);
             }
@@ -131,12 +156,13 @@ namespace ToyBox {
 
         private static string ReadEnchantment(BlueprintItemEnchantment bp, bool description) {
             if (GameText.CurrentPack == null) return "";
-            var text = description ? bp.Description : bp.Name;
-            if (bp.AssetGuid == KissOfVampire) {
-                if (description && !HasUsableGameText(text)) text = bp.Name;
-                else if (!description && !HasUsableGameText(bp.Description)) text = null;
+            // The original name key holds the effect paragraph. Respect a replacement title.
+            if (bp.AssetGuid == KissOfVampire && bp.m_EnchantName?.Key == "69c849bf-4a29-4963-973b-8186f2f3764e") {
+                if (!description) return "";
+                var body = bp.Description;
+                return HasUsableGameText(body) ? body : bp.Name ?? "";
             }
-            return text ?? "";
+            return (description ? bp.Description : bp.Name) ?? "";
         }
 
         private static string ReadNativeDescription(SimpleBlueprint bp) => bp switch {
