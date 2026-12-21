@@ -184,7 +184,8 @@ namespace ToyBox {
 
             var source = ReadNativeDescription(bp);
             var visible = VisibleGameText(source);
-            var value = IsUsableVisibleText(visible) ? visible : source == null ? null : "";
+            var value = IsUsableVisibleText(visible) ? visible :
+                VisibleGameText(SupplementalText(bp, "Description")) ?? (source == null ? null : "");
             if (ready && CanStoreText(source)) cache.TryAdd(bp, value);
             return value;
         }

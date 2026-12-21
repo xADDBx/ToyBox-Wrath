@@ -45,6 +45,8 @@
 
 * (***Mathemecat***) Add Simplified Chinese window and category captions. Pickers also accept the original technical names. Restart the game after changing language to refresh all windows.
 
+* (***Mathemecat***) Fill in missing blueprint names and descriptions in English and Simplified Chinese. Each field keeps the game's own text when available.
+
 ### ToyBox Wrath - Ver 1.7.36 (built for 2.7.0w)
 * (***ADDB***) Fix "Open Player Chest" preventing dropping items from inventory after using it.
 
