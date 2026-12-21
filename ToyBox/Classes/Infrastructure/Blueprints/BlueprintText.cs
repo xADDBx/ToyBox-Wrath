@@ -61,6 +61,12 @@ namespace ToyBox {
                 $"ToyBox.{scope}.{field}.{bp.AssetGuid}", HasUsableGameText);
         }
 
+        internal static string? GetItemFlavorText(this BlueprintItem item, bool allowSupplement = true) {
+            var flavor = item.FlavorText;
+            if (HasUsableGameText(flavor)) return flavor;
+            return allowSupplement ? SupplementalText(item, "FlavorText") : null;
+        }
+
         private sealed class BlueprintName {
             internal readonly string Display, Plain;
             internal readonly bool HasDisplay;

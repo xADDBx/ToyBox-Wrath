@@ -5643,6 +5643,9 @@
     "ToyBox.Resource.Description.fd039f4d480407e41bfd301c9db0a5bd": "Used by the elemental blast rune choices of the Rune Domain.",
     "ToyBox.Resource.Description.ff07659a456ddab469d20011f7b46fb3": "Used by “Fiery Soul” (Shaman Flame Spirit).",
     "ToyBox.Resource.Description.ff3a15dfd3fd58541b62220a2b91e81a": "Used by the Darkness Domain power “Touch of Darkness”.",
-    "ToyBox.Resource.Description.ff464fe613b01b9489c0a03a30d55dc6": "Shared uses for level 9 domain spells granted by the Trickster's Lore (Religion) trick."
+    "ToyBox.Resource.Description.ff464fe613b01b9489c0a03a30d55dc6": "Shared uses for level 9 domain spells granted by the Trickster's Lore (Religion) trick.",
+    "ToyBox.Item.FlavorText.31413c8cbb7423549b5164ac4902b424": "The Stag Lord once wore this amulet. It seems to have held something that is now gone.",
+    "ToyBox.Item.FlavorText.b60252a8ae028ba498340199f48ead67": "Amiri's usual sword, broken during her fight with Armag.",
+    "ToyBox.Item.FlavorText.fb379e61500421143b52c739823b4082": "Amiri's sword has been reforged. A ritual is needed to awaken the power dormant within it."
   }
 }
