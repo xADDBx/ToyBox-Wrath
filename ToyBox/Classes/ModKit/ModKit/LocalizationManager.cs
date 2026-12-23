@@ -107,6 +107,14 @@ namespace ModKit {
             return fallback;
         }
 
+        // Only fields registered in English can supply missing blueprint text.
+        // Like dynamic captions, probes for absent keys must not change the dictionaries.
+        internal static string? GetRegisteredText(string key, Func<string, bool> usable) {
+            if (_localDefault?.Strings?.TryGetValue(key, out var english) != true || english == key || !usable(english)) return null;
+            return _local?.Strings?.TryGetValue(key, out var selected) == true && selected != key && usable(selected)
+                ? selected : english;
+        }
+
         internal static string FormatLocalized(this string source, params object[] values) {
             try {
                 return string.Format(source.localize(source), values);
