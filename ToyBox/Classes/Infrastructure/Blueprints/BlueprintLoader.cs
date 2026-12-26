@@ -147,6 +147,7 @@ namespace ToyBox {
             } else {
                 allEntries = toc.Where(item => toLoad.Contains(item.Key)).OrderBy(e => e.Value.Offset).Select(e => e.Key);
             }
+            allEntries = allEntries.ToList();
             total = allEntries.Count();
             Mod.Log($"Loading {total} Blueprints");
             _blueprints = new(total);

@@ -37,7 +37,8 @@
 * **Quest Resolution**: this allows you to view your active quests and advance them as needed to work around bugs or
   skip quests you don't want to do. Be warned this may break your game progression if used carelessly. 
     
-### ToyBox Wrath - Ver 1.7.37 (Coming Soon)
+### ToyBox Wrath - Ver 1.7.37 (built for 2.7.0w)
+* (***ADDB***) Fix BPId cache missing the last few blueprints when mods registered their blueprints concurrently.
 * (***ADDB***) Fix stray files in the Localization folder possibly causing the UI to break if they don't have an extension
 * (***ADDB***) Fix Dialog Tab sometimes throwing ArgumentOutOfRange
 * (***CascadingDragon***) Add modded rages to auto rage toggle
