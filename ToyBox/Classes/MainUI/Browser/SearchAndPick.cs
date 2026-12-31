@@ -322,8 +322,8 @@ namespace ToyBox {
                         (bp, maybeBP) => {
                             if (remainingWidth == 0) remainingWidth = ummWidth;
                             var description = bp.GetDescription().MarkedSubstring(Settings.searchText);
-                            if (bp is BlueprintItem itemBlueprint && itemBlueprint.FlavorText?.Length > 0)
-                                description = $"{itemBlueprint.FlavorText.StripHTML().Color(RGBA.notable).MarkedSubstring(Settings.searchText)}\n{description}";
+                            if (bp is BlueprintItem itemBlueprint && itemBlueprint.GetItemFlavorText() is string flavor)
+                                description = $"{flavor.StripHTML().Color(RGBA.notable).MarkedSubstring(Settings.searchText)}\n{description}";
                             float titleWidth = 0;
                             var remWidth = remainingWidth;
                             using (HorizontalScope()) {
