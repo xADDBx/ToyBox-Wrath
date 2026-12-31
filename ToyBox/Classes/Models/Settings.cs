@@ -161,6 +161,7 @@ namespace ToyBox {
         public bool enableLoadWithMissingBlueprints = false;
         public bool toggleExpandedPartyView = false;
         public bool togglePuzzleRelief = false;
+        public bool toggleShowModifiedEnhancement = false;
         public bool toggleZoomableLocalMaps = false;
         public float zoomableLocalMapScrollSpeedMultiplier = 4;
         public bool toogleShowInterestingNPCsOnQuestTab = false;

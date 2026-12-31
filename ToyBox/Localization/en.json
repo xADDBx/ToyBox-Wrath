@@ -1190,6 +1190,9 @@
     "Touch": "Touch",
     "Spell Targets {0}": "Spell Targets {0}",
     "Supports Metamagic": "Supports Metamagic",
-    " ({0} spells)": " ({0} spells)"
+    " ({0} spells)": " ({0} spells)",
+    "Modified Enhancement: +": "Modified Enhancement: +",
+    "Show Modified Enhancement": "Show Modified Enhancement",
+    "If an item's enhancement has been changed by a spell or Trickster ability, show the new value at the top of the tooltip since the description will be wrong.": "If an item's enhancement has been changed by a spell or Trickster ability, show the new value at the top of the tooltip since the description will be wrong."
   }
 }
