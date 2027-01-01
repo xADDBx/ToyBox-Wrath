@@ -36,7 +36,7 @@ namespace ToyBox.Classes.MonkeyPatchin.BagOfPatches {
     [HarmonyPatch]
     public static class ShowModifiedEnhancement {
         private static readonly Regex EnhancementRegex =
-            new Regex(@"^(?<type>\S*?[^0-9\s])(?<value>[0-9]+)$");
+            new Regex(@"^(?<enhancementType>\S*?[^0-9\s])(?<enhancementValue>[0-9]+)$");
 
         private const string TricksterArcanaTier1Guid =
             "c7bb946de7454df4380c489a8350ba38";
@@ -57,15 +57,15 @@ namespace ToyBox.Classes.MonkeyPatchin.BagOfPatches {
         // "Dexterity2" into type "Dexterity" and value "2"
         private static bool TryParseEnhancement(
             BlueprintItemEnchantment? enchantment,
-            out string type, out int value) {
+            out string enhancementType, out int enhancementValue) {
 
             var match = EnhancementRegex.Match(enchantment?.name ?? "");
 
-            type = match.Groups["type"].Value;
-            value = 0;
+            enhancementType = match.Groups["enhancementType"].Value;
+            enhancementValue = 0;
 
             return match.Success &&
-                int.TryParse(match.Groups["value"].Value, out value);
+                int.TryParse(match.Groups["enhancementValue"].Value, out enhancementValue);
         }
 
         // Retrieve the types of enchantments that can be upgraded
@@ -105,14 +105,14 @@ namespace ToyBox.Classes.MonkeyPatchin.BagOfPatches {
                 return result;
 
             foreach (var enchantment in enchantments) {
-                if (!TryParseEnhancement(enchantment, out string enhancementType, out int value))
+                if (!TryParseEnhancement(enchantment, out string enhancementType, out int enhancementValue))
                     continue;
 
                 if (filterTypes is not null && !filterTypes.Contains(enhancementType))
                     continue;
 
-                if (!result.TryGetValue(enhancementType, out int highestValue) || value > highestValue)
-                    result[enhancementType] = value;
+                if (!result.TryGetValue(enhancementType, out int highestValue) || enhancementValue > highestValue)
+                    result[enhancementType] = enhancementValue;
             }
 
             return result;
@@ -129,7 +129,7 @@ namespace ToyBox.Classes.MonkeyPatchin.BagOfPatches {
 
             // Find the enchantment types that may be displayed as "+X" in the
             // item's title.
-            // For Weapons, Armor, and Shields we know the exact type;
+            // For Weapons, Armor, and Shields we know the exact types;
             // For everything else, we're going to use the set of enchantments
             // that can be upgraded by the Trickster Arcane 1 feat
             switch (itemBlueprint.ItemType) {
@@ -163,36 +163,36 @@ namespace ToyBox.Classes.MonkeyPatchin.BagOfPatches {
             }
 
             // Get the highest enhancement values of each type from the blueprint
-            var blueprintEnhancementValues = GetHighestEnhancements(
+            var blueprintEnhancements = GetHighestEnhancements(
                 itemBlueprint.Enchantments, filterTypes);
 
             // Get the highest enhancement values of each type from the item
-            var itemEnhancementValues = GetHighestEnhancements(
-                item.Enchantments?.Select(e => e?.Blueprint), filterTypes);
+            var itemEnhancements = GetHighestEnhancements(
+                item.Enchantments?.Select(enchantment => enchantment?.Blueprint), filterTypes);
 
             // Shields use the highest of ShieldEnhancementBonus and
             // ArmorEnhancementBonus ("Magical Vestment, Shield" applies the latter).
-            // EnhancementValues will only have those 2 types since we
+            // The Enhancements dictionaries will only have those 2 types since we
             // filtered for them, so compare the highest values overall.
             if (itemBlueprint.ItemType == ItemsFilter.ItemType.Shield) {
-                int blueprintMax = blueprintEnhancementValues.Values.DefaultIfEmpty(0).Max();
-                int itemMax = itemEnhancementValues.Values.DefaultIfEmpty(0).Max();
+                int blueprintMax = blueprintEnhancements.Values.DefaultIfEmpty(0).Max();
+                int itemMax = itemEnhancements.Values.DefaultIfEmpty(0).Max();
 
                 return itemMax > blueprintMax ? itemMax : 0;
             }
 
             int highestModifiedValue = 0;
 
-            foreach (var enhancementValue in itemEnhancementValues) {
-                blueprintEnhancementValues.TryGetValue(enhancementValue.Key, out int originalValue);
+            foreach (var itemEnhancement in itemEnhancements) {
+                blueprintEnhancements.TryGetValue(itemEnhancement.Key, out int blueprintEnhancementValue);
 
                 // For a given enhancement type, is it higher for the item than for the blueprint?
-                if (enhancementValue.Value > originalValue)
+                if (itemEnhancement.Value > blueprintEnhancementValue)
                     // then save it off if it is also higher than the highest so far.
                     // This means if Dexterity2 changed to Dexterity3 and Strength4 to Strength5,
                     // we are going to return 5, which is fine--we're still displaying that
                     // something changed even if the item didn't originally have "+4"
-                    highestModifiedValue = Math.Max(highestModifiedValue, enhancementValue.Value);
+                    highestModifiedValue = Math.Max(highestModifiedValue, itemEnhancement.Value);
             }
 
             return highestModifiedValue;
