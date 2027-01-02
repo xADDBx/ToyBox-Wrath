@@ -3985,6 +3985,9 @@
     "Touch": "接触法术",
     "Spell Targets {0}": "目标进行{0}豁免",
     "Supports Metamagic": "支持超魔",
-    " ({0} spells)": " ({0} 个法术)"
+    " ({0} spells)": " ({0} 个法术)",
+    "Modified Enhancement: +": "变更后的增强加值：+",
+    "Show Modified Enhancement": "显示变更后的增强加值",
+    "If an item's enhancement has been changed by a spell or Trickster ability, show the new value at the top of the tooltip since the description will be wrong.": "如果物品的增强加值因法术或诡术大师的能力而发生变化，则在提示框顶部显示新的加值，因为原有描述将不再准确。"
   }
 }

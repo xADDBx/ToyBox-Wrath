@@ -500,6 +500,11 @@ namespace ToyBox {
                        }
                    },
                    () => {
+                       Toggle("Show Modified Enhancement".localize(), ref Settings.toggleShowModifiedEnhancement);
+                       25.space();
+                       HelpLabel(("If an item's enhancement has been changed by a spell or Trickster ability, show the new value at the top of the tooltip since the description will be wrong.".localize()));
+                   },
+                   () => {
                        using (VerticalScope()) {
                            Div(0, 25, 1280);
                            var useAlt = Settings.useAlternateTimeScaleMultiplier;
